@@ -19,6 +19,8 @@
   "scripts": {
     "build": "tsc -b && vite build",
     "dev": "vite",
+    "prebuild": "node scripts/fetch-seo.mjs",
+    "postbuild": "node scripts/inject-seo.mjs",
     "preview": "vite preview"
   },
   "type": "module",
