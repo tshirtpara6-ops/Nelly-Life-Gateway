@@ -31,10 +31,17 @@ export interface SiteSettings {
   contactPhone: string; // display form, e.g. 01840-385567
   contactEmail: string;
   shopAddress: string;
+  // Delivery — settings-driven; fallbacks are the verified 80/130
+  // (live Render /api/settings, verified 2026-11-29). The gateway shows
+  // the free-delivery threshold from FREE_DELIVERY_MIN in data/products.ts;
+  // these fees are the inside/outside Dhaka charges the shop displays.
+  deliveryChargeInside: number;
+  deliveryChargeOutside: number;
   // Social profile URLs, set in admin Settings (Settings > contact/social).
-  // facebookUrl/instagramUrl fall back to the known profiles; tiktokUrl,
-  // youtubeUrl, twitterUrl and threadsUrl have NO fallback — those icons
-  // show only when a real URL is set.
+  // NO fallbacks — every icon shows only when a real URL is set there
+  // (empty = icon hidden), same as TikTok/YouTube/X/Threads. Never link
+  // a guessed handle: the old instagram.com/neyliilife fallback was
+  // unverified.
   facebookUrl: string;
   instagramUrl: string;
   tiktokUrl: string; // '' = no TikTok icon in the footer
@@ -71,8 +78,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   contactPhone: '01840-385567',
   contactEmail: 'neylilife@gmail.com',
   shopAddress: 'Mohammadpur, Dhaka 1207',
-  facebookUrl: 'https://www.facebook.com/neylilife',
-  instagramUrl: 'https://www.instagram.com/neyliilife',
+  deliveryChargeInside: 80,
+  deliveryChargeOutside: 130,
+  facebookUrl: '',
+  instagramUrl: '',
   tiktokUrl: '',
   youtubeUrl: '',
   twitterUrl: '',
@@ -128,6 +137,10 @@ function isRealWhatsapp(v: unknown): v is string {
   return digits.length >= 10 && digits.length <= 15 && !/X/i.test(v);
 }
 
+function isRealMoney(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0;
+}
+
 /** Merge a fetched settings object over the defaults, keeping only real values. */
 export function sanitizeSettings(raw: unknown): SiteSettings {
   const d = DEFAULT_SITE_SETTINGS;
@@ -135,6 +148,8 @@ export function sanitizeSettings(raw: unknown): SiteSettings {
   const r = raw as Record<string, unknown>;
   const text = (key: keyof SiteSettings, fallback: string) =>
     isRealText(r[key]) ? (r[key] as string).trim() : fallback;
+  const money = (key: 'deliveryChargeInside' | 'deliveryChargeOutside') =>
+    isRealMoney(r[key]) ? (r[key] as number) : d[key];
   return {
     storeName: text('storeName', d.storeName),
     heroImageUrl: isRealUrl(r.heroImageUrl) ? (r.heroImageUrl as string).trim() : '',
@@ -157,11 +172,13 @@ export function sanitizeSettings(raw: unknown): SiteSettings {
     contactPhone: text('contactPhone', d.contactPhone),
     contactEmail: text('contactEmail', d.contactEmail),
     shopAddress: text('shopAddress', d.shopAddress),
+    deliveryChargeInside: money('deliveryChargeInside'),
+    deliveryChargeOutside: money('deliveryChargeOutside'),
     // Social links come from the admin Settings; a bad/placeholder value
-    // falls back to the known profile (FB/IG) or hides the icon
-    // (TikTok/YouTube/X/Threads).
-    facebookUrl: isRealUrl(r.facebookUrl) ? (r.facebookUrl as string).trim() : d.facebookUrl,
-    instagramUrl: isRealUrl(r.instagramUrl) ? (r.instagramUrl as string).trim() : d.instagramUrl,
+    // leaves the URL empty, so the icon stays hidden — there is no
+    // hardcoded fallback profile for any network.
+    facebookUrl: isRealUrl(r.facebookUrl) ? (r.facebookUrl as string).trim() : '',
+    instagramUrl: isRealUrl(r.instagramUrl) ? (r.instagramUrl as string).trim() : '',
     tiktokUrl: isRealUrl(r.tiktokUrl) ? (r.tiktokUrl as string).trim() : '',
     youtubeUrl: isRealUrl(r.youtubeUrl) ? (r.youtubeUrl as string).trim() : '',
     twitterUrl: isRealUrl(r.twitterUrl) ? (r.twitterUrl as string).trim() : '',
