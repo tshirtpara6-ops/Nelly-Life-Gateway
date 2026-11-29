@@ -32,11 +32,12 @@ export interface SiteSettings {
   contactEmail: string;
   shopAddress: string;
   // Social profile URLs, set in admin Settings (Settings > contact/social).
-  // facebookUrl/instagramUrl fall back to the known profiles; tiktokUrl has
-  // NO fallback — the footer TikTok icon shows only when a real URL is set.
+  // facebookUrl/instagramUrl fall back to the known profiles; tiktokUrl and
+  // youtubeUrl have NO fallback — those icons show only when a real URL is set.
   facebookUrl: string;
   instagramUrl: string;
   tiktokUrl: string; // '' = no TikTok icon in the footer
+  youtubeUrl: string; // '' = no YouTube icon in the footer
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -62,6 +63,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   facebookUrl: 'https://www.facebook.com/neylilife',
   instagramUrl: 'https://www.instagram.com/neyliilife',
   tiktokUrl: '',
+  youtubeUrl: '',
 };
 
 export const RENDER_ORIGIN = 'https://nelly-life.onrender.com';
@@ -141,10 +143,11 @@ export function sanitizeSettings(raw: unknown): SiteSettings {
     contactEmail: text('contactEmail', d.contactEmail),
     shopAddress: text('shopAddress', d.shopAddress),
     // Social links come from the admin Settings; a bad/placeholder value
-    // falls back to the known profile (FB/IG) or hides the icon (TikTok).
+    // falls back to the known profile (FB/IG) or hides the icon (TikTok/YouTube).
     facebookUrl: isRealUrl(r.facebookUrl) ? (r.facebookUrl as string).trim() : d.facebookUrl,
     instagramUrl: isRealUrl(r.instagramUrl) ? (r.instagramUrl as string).trim() : d.instagramUrl,
     tiktokUrl: isRealUrl(r.tiktokUrl) ? (r.tiktokUrl as string).trim() : '',
+    youtubeUrl: isRealUrl(r.youtubeUrl) ? (r.youtubeUrl as string).trim() : '',
   };
 }
 
