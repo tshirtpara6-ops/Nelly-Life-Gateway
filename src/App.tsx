@@ -1,4 +1,3 @@
-// rebuild trigger — retry Cloudflare Pages build
 import { useEffect, useRef, useState } from 'react';
 import {
   AtSign,
@@ -891,7 +890,7 @@ function HomeSectionBlock({
     section.hero ? section.products.filter((p) => p.slug !== hero.slug) : section.products
   ).slice(0, section.hero ? 6 : 10);
   return (
-    <section className="mx-auto max-w-[1060px] px-4 py-6 sm:px-6 md:py-8">
+    <section className="mx-auto max-w-[1060px] px-4 py-3 sm:px-6 md:py-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ea580c] dark:text-[#f97316]">
@@ -917,7 +916,7 @@ function HomeSectionBlock({
           The price pill hangs 12px below each thumb into that 16px gap,
           so nothing overlaps. View More sits -bottom-12 below the last
           card, keeping the same 2px clearance under the pill. */}
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         {/* Big hero card: the section's featured product's photo, shown
             big and SQUARE — nothing written on it at all (no name, no
             price, no section label; Jaber, 2026-11-29). Spans 2 rows.
