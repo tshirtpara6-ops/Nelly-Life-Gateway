@@ -110,13 +110,17 @@ function Header({
   // three plain text-link columns (TOPWEAR / BOTTOMWEAR / TRADITIONAL),
   // a vertical divider, then NEW ARRIVALS with a 2x2 grid of the 2 NEW
   // products' photos, and "View all" in orange at the bottom left.
-  // Opens on hover, focus AND click; closes 150ms after the mouse
+  // Opens on hover AND click (keyboard Enter/Space on the button is a
+  // click, so it opens too); closes 150ms after the mouse
   // leaves the nav + panel zone (Nielsen Norman hover-delay rule),
   // on Escape, or on outside click. Click toggles it — the v5 bug
   // (click closed it and hover would not reopen until the pointer left
   // and came back) is fixed: pointer movement over the trigger reopens
   // it, after a short guard so the click's own movement does not
   // instantly reopen the panel it just closed.
+  // NOTE (v6.1): do NOT open on focus — clicking the button focuses it
+  // first, so a focus-open followed by the click's toggle closed the
+  // menu again and click-to-open looked broken.
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileCat, setMobileCat] = useState(false);
   const closeTimer = useRef<number | null>(null);
@@ -224,7 +228,7 @@ function Header({
           <a href={VERCEL_URL} className={pillLink}>
             {t.home}
           </a>
-          {/* Shop — hover, focus AND click all open the mega menu; click
+          {/* Shop — hover AND click open the mega menu; click
               toggles it. The panel itself lives below. */}
           <div
             onMouseEnter={openMenu}
@@ -234,7 +238,6 @@ function Header({
             <button
               type="button"
               onClick={toggleMenu}
-              onFocus={openMenu}
               aria-expanded={megaOpen}
               aria-haspopup="true"
               className={`inline-flex cursor-pointer items-center gap-1 ${pillLink} ${
