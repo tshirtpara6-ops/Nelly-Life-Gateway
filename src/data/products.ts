@@ -25,6 +25,15 @@ export interface Product {
   /* Optional card badge: 'new' shows a small NEW pill, 'sale' is used
      together with discountPrice. Leave unset for a plain card. */
   badge?: 'new' | 'sale';
+  /* Featured flag — drives the Featured section on the home page
+     (same meaning as the admin panel's Featured checkbox). */
+  featured?: boolean;
+  /* Section group for the home page sections (data-driven): products are
+     grouped by this field — 'topwear', 'bottomwear', 'traditional', or any
+     future group (e.g. 'women', 'kids'). A group with no products renders
+     no section at all. The section title for the three known groups comes
+     from i18n; any other group uses the product's own category name. */
+  group: string;
   fabric: string;
   fabricBn: string;
   detail: string;
@@ -52,6 +61,8 @@ export const PRODUCTS: Product[] = [
     categoryBn: 'এসেনশিয়াল টি',
     price: 1250,
     badge: 'new',
+    featured: true,
+    group: 'topwear',
     fabric: '100% Combed Cotton · 180 GSM',
     fabricBn: '১০০% কম্বড কটন · ১৮০ জিএসএম',
     detail:
@@ -72,6 +83,8 @@ export const PRODUCTS: Product[] = [
     categoryBn: 'ক্যাজুয়াল শার্ট',
     price: 1850,
     badge: 'new',
+    featured: true,
+    group: 'topwear',
     fabric: '100% Linen',
     fabricBn: '১০০% লিনেন',
     detail:
@@ -91,6 +104,8 @@ export const PRODUCTS: Product[] = [
     category: 'Knitwear',
     categoryBn: 'নিটওয়্যার',
     price: 1450,
+    featured: true,
+    group: 'topwear',
     fabric: '100% Pique Cotton · 220 GSM',
     fabricBn: '১০০% পিকে কটন · ২২০ জিএসএম',
     detail:
@@ -110,6 +125,7 @@ export const PRODUCTS: Product[] = [
     category: 'Trousers',
     categoryBn: 'ট্রাউজার',
     price: 1950,
+    group: 'bottomwear',
     fabric: '97% Cotton / 3% Spandex',
     fabricBn: '৯৭% কটন / ৩% স্প্যানডেক্স',
     detail:
@@ -129,6 +145,7 @@ export const PRODUCTS: Product[] = [
     category: 'Panjabi',
     categoryBn: 'পাঞ্জাবি',
     price: 2450,
+    group: 'traditional',
     fabric: '100% Cotton',
     fabricBn: '১০০% কটন',
     detail:
