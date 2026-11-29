@@ -7,6 +7,7 @@ import {
   Instagram,
   Mail,
   Menu,
+  MessageCircle,
   Moon,
   Package,
   Phone,
@@ -14,6 +15,7 @@ import {
   Sun,
   Truck,
   X,
+  Youtube,
 } from 'lucide-react';
 import { STRINGS, type Lang } from './i18n';
 import { useTheme } from './useTheme';
@@ -391,7 +393,7 @@ function Header({
                           alt={lang === 'bn' ? p.nameBn : p.name}
                           loading="lazy"
                           decoding="async"
-                          className="aspect-square w-full object-cover transition-transform duration-300 group-hover/na:scale-[1.04]"
+                          className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover/na:scale-[1.04] dark:bg-[#26292e]"
                         />
                       </div>
                       <p className="mt-1.5 truncate text-xs font-medium text-[#3d444a] transition-colors group-hover/na:text-[#056dc4] dark:text-[#c9cdc4] dark:group-hover/na:text-[#0c96fe]">
@@ -460,7 +462,7 @@ function Header({
                             alt=""
                             loading="lazy"
                             decoding="async"
-                            className="h-10 w-10 shrink-0 rounded object-cover"
+                            className="h-10 w-10 shrink-0 rounded bg-[#f4f5f2] object-contain dark:bg-[#26292e]"
                           />
                           <span className="min-w-0 flex-1 truncate">
                             {lang === 'bn' ? p.nameBn : p.name}
@@ -490,7 +492,7 @@ function Header({
                           alt={lang === 'bn' ? p.nameBn : p.name}
                           loading="lazy"
                           decoding="async"
-                          className="aspect-square w-full rounded-md object-cover"
+                          className="aspect-square w-full rounded-md bg-[#f4f5f2] object-contain dark:bg-[#26292e]"
                         />
                         <p className="mt-1 truncate text-xs font-medium text-[#3d444a] dark:text-[#c9cdc4]">
                           {lang === 'bn' ? p.nameBn : p.name}
@@ -537,27 +539,33 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
   const button = lang === 'bn' ? site.heroButtonBn : site.heroButtonEn;
   return (
     <section className="relative">
-      {heroImg ? (
-        <img
-          src={heroImg}
-          alt="Neyli Life"
-          width={1600}
-          height={1000}
-          fetchPriority="high"
-          loading="eager"
-          decoding="async"
-          sizes="100vw"
-          className="h-[60vh] min-h-[380px] w-full object-cover sm:h-[66vh]"
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className="h-[60vh] min-h-[380px] w-full bg-[#0b2a4a] sm:h-[66vh]"
-        />
-      )}
+      {/* The whole hero image is a link to the shop (Jaber): tapping the big
+          photo must take the customer where they can buy — the shop listing,
+          from where one tap opens any product's purchase form. The hero is
+          not one specific product, so it cannot point at a single form. */}
+      <a href={vercelShop} aria-label={t.shop} className="block">
+        {heroImg ? (
+          <img
+            src={heroImg}
+            alt="Neyli Life"
+            width={1600}
+            height={1000}
+            fetchPriority="high"
+            loading="eager"
+            decoding="async"
+            sizes="100vw"
+            className="h-[60vh] min-h-[380px] w-full object-cover sm:h-[66vh]"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="h-[60vh] min-h-[380px] w-full bg-[#0b2a4a] sm:h-[66vh]"
+          />
+        )}
+      </a>
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/30 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/30 to-transparent"
       />
       {/* Small Apple-style pill buttons, centred at the bottom — quiet, not bold. */}
       <div className="absolute inset-x-0 bottom-5 flex flex-wrap items-center justify-center gap-2 px-4">
@@ -730,8 +738,12 @@ function HomeSectionBlock({
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ea580c] dark:text-[#f97316]">
             {section.eyebrow}
           </p>
+          {/* Section title is a link to the shop (Jaber): tapping a title must
+              take the customer where they can buy, same as "View More". */}
           <h2 className="mt-2 font-display text-3xl font-medium text-[#161a1d] dark:text-[#f0f2ed] sm:text-4xl">
-            {section.title}
+            <a href={vercelShop} className="transition-colors hover:text-[#056dc4] dark:hover:text-[#0c96fe]">
+              {section.title}
+            </a>
           </h2>
           {section.sub && <p className="mt-2 text-sm text-[#636b73] dark:text-[#9aa0a6]">{section.sub}</p>}
         </div>
@@ -757,7 +769,7 @@ function HomeSectionBlock({
             alt={lang === 'bn' ? hero.nameBn : hero.name}
             loading="lazy"
             decoding="async"
-            className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.04] lg:aspect-auto lg:h-full"
+            className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover:scale-[1.04] dark:bg-[#26292e] lg:aspect-auto lg:h-full"
           />
           {hero.badge === 'new' && (
             <span className="absolute left-2 top-2 rounded-full bg-[#0b2a4a] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
@@ -800,7 +812,7 @@ function ProductCard({ t, lang, product }: { t: Record<string, string>; lang: La
           alt={lang === 'bn' ? product.nameBn : product.name}
           loading="lazy"
           decoding="async"
-          className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover:scale-[1.04] dark:bg-[#26292e]"
         />
         {product.badge === 'new' && (
           <span className="absolute left-2 top-2 rounded-full bg-[#0b2a4a] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
@@ -984,6 +996,23 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
                   <Mail className="h-4 w-4" />
                   <span>{site.contactEmail}</span>
                 </a>
+                {/* WhatsApp — CONTACT ONLY (Jaber): a help/inquiry link in
+                    Customer Service, never an order button. The number comes
+                    from admin Settings; the prefilled text is a generic
+                    inquiry, never an order. */}
+                <a
+                  href={`https://wa.me/${site.whatsappNumber}?text=${encodeURIComponent(
+                    lang === 'bn'
+                      ? 'আসসালামু আলাইকুম, Neyli Life সম্পর্কে জানতে চাই।'
+                      : 'Hello, I would like to know more about Neyli Life.',
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>{t.footerWhatsappUs}</span>
+                </a>
                 <p className="text-xs leading-relaxed text-[#f0f2ed]/70">{site.shopAddress}</p>
               </div>
             </div>
@@ -998,9 +1027,10 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
           {/* Col 3: follow us — round icons — + payment methods */}
           <div>
             <h3 className="text-base font-medium">{t.footerFollow}</h3>
-            {/* Follow Us — Facebook, Instagram, TikTok. The URLs come from
-                admin Settings (siteSettings); the TikTok icon shows ONLY
-                when a real TikTok URL is set there — never a guessed handle. */}
+            {/* Follow Us — Facebook, Instagram, TikTok, YouTube. The URLs come
+                from admin Settings (siteSettings); the TikTok and YouTube
+                icons show ONLY when a real URL is set there — never a
+                guessed handle. */}
             <div className="mt-4 flex gap-3">
               <a
                 href={site.facebookUrl}
@@ -1037,6 +1067,17 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
                   >
                     <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" />
                   </svg>
+                </a>
+              )}
+              {site.youtubeUrl && (
+                <a
+                  href={site.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="YouTube"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+                >
+                  <Youtube className="h-5 w-5 text-[#f0f2ed]/70" />
                 </a>
               )}
             </div>
