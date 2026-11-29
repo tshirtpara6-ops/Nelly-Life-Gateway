@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AtSign,
   Banknote,
   ChevronDown,
   ChevronRight,
@@ -7,7 +8,6 @@ import {
   Instagram,
   Mail,
   Menu,
-  MessageCircle,
   Moon,
   Package,
   Phone,
@@ -20,7 +20,15 @@ import {
 import { STRINGS, type Lang } from './i18n';
 import { useTheme } from './useTheme';
 import { useSiteSettings, RENDER_ORIGIN, VERCEL_URL, type SiteSettings } from './siteSettings';
-import { FREE_DELIVERY_MIN, formatTaka, PRODUCTS, type Product } from './data/products';
+import {
+  FREE_DELIVERY_MIN,
+  formatTaka,
+  presentAudiences,
+  productsOfAudience,
+  PRODUCTS,
+  type Product,
+  type TopAudience,
+} from './data/products';
 
 /* ---------------------------------------------------------------------------
    Neyli Life — LIGHT GATEWAY (Cloudflare)
@@ -112,29 +120,27 @@ function Header({
   dark: boolean;
   toggleTheme: () => void;
 }) {
-  // Mega menu — FabriLife style, as Jaber chose from her screenshot:
-  // three plain text-link columns (TOPWEAR / BOTTOMWEAR / TRADITIONAL),
-  // a vertical divider, then NEW ARRIVALS with a 2x2 grid of the 2 NEW
-  // products' photos, and "View all" in orange at the bottom left.
-  // Opens on hover AND click (keyboard Enter/Space on the button is a
-  // click, so it opens too); closes 150ms after the mouse
-  // leaves the nav + panel zone (Nielsen Norman hover-delay rule),
-  // on Escape, or on outside click. Click toggles it — the v5 bug
-  // (click closed it and hover would not reopen until the pointer left
-  // and came back) is fixed: pointer movement over the trigger reopens
-  // it, after a short guard so the click's own movement does not
-  // instantly reopen the panel it just closed.
-  // NOTE (v6.1): do NOT open on focus — clicking the button focuses it
-  // first, so a focus-open followed by the click's toggle closed the
-  // menu again and click-to-open looked broken.
-  const [megaOpen, setMegaOpen] = useState(false);
+  // Mega menu — FabriLife style, rebuilt to the reference screenshot
+  // (Jaber, 2026-11-29): a wide white panel under the nav with three
+  // plain text-link columns (accent-colour caps headings), a vertical
+  // divider, NEW ARRIVALS thumbnails (2x2) on the right, and a "View All"
+  // link at the bottom left under a divider line. The columns list
+  // CATEGORY links (like FabriLife's Half Sleeve T-shirt / Polo T-shirt
+  // lists), not product names — ours are the real categories of the
+  // products in each group, so they fill out as she adds products.
+  // One shared panel serves Shop AND the audience items (Men / Women /
+  // Teens / Kids): hovering any of them opens the panel with that item's
+  // columns; the panel content is derived from the product data.
+  // HOVER ONLY (Jaber): moving the mouse over "Shop" opens the menu;
+  // there is NO arrow/chevron next to Shop. CLICKING "Shop" itself goes
+  // to the shop page (Vercel #/shop) — it does not toggle the menu.
+  // The menu closes 150ms after the mouse leaves the nav + panel zone
+  // (Nielsen Norman hover-delay rule), on Escape, or on outside click.
+  // Touch devices use the mobile nav instead (tap Shop there expands
+  // the same content inline).
+  const [menuOpen, setMenuOpen] = useState<'shop' | TopAudience | null>(null);
   const [mobileCat, setMobileCat] = useState(false);
   const closeTimer = useRef<number | null>(null);
-  const closedByClickAt = useRef(0);
-  // v6.3: when the menu was last opened by HOVER (mouseenter). A click
-  // that lands <400ms after a hover-open is the same gesture, not a
-  // deliberate close — see toggleMenu.
-  const openedAt = useRef(0);
   const headerRef = useRef<HTMLElement | null>(null);
 
   const cancelClose = () => {
@@ -145,74 +151,126 @@ function Header({
   };
   const scheduleClose = () => {
     cancelClose();
-    closeTimer.current = window.setTimeout(() => setMegaOpen(false), 150);
+    closeTimer.current = window.setTimeout(() => setMenuOpen(null), 150);
   };
-  const openMenu = () => {
+  const openMenu = (kind: 'shop' | TopAudience) => {
     cancelClose();
-    // Record the hover-open time: the click that follows a mouseenter
-    // arrives within ~400ms and must not toggle the menu straight back
-    // closed (v6.1's failure). Keyboard opening never calls openMenu —
-    // Enter/Space fire the button's click → toggleMenu — so this stamp
-    // is always from a real hover and never blocks the keyboard.
-    openedAt.current = Date.now();
-    setMegaOpen(true);
-  };
-  const toggleMenu = () => {
-    // v6.3 REAL click fix: moving the mouse to the Shop button fires
-    // mouseenter first, which opens the menu by hover; the click that
-    // follows would then toggle it closed again, so click-to-open looked
-    // like nothing happened. Ignore a click that lands <400ms after a
-    // hover-open (the menu simply stays open); a later deliberate click
-    // still toggles it closed as before.
-    if (megaOpen && Date.now() - openedAt.current < 400) return;
-    if (megaOpen) {
-      // Remember the click-close so the pointer movement caused by the
-      // click itself does not instantly reopen the panel.
-      closedByClickAt.current = Date.now();
-      setMegaOpen(false);
-    } else {
-      cancelClose();
-      setMegaOpen(true);
-    }
-  };
-  // Hover must reopen the panel even when the pointer never left the
-  // trigger (right after a click closed it): mouseenter does not refire,
-  // so pointer movement over the trigger reopens it instead.
-  const handleTriggerMove = () => {
-    if (!megaOpen && Date.now() - closedByClickAt.current > 300) openMenu();
+    setMenuOpen(kind);
   };
 
-  // FabriLife-style grouping of our 5 real products — no invented items.
-  const bySlug = (slug: string) => PRODUCTS.find((p) => p.slug === slug)!;
-  const megaGroups = [
-    {
-      key: 'topwear',
-      heading: t.megaTopwear,
-      products: [
-        bySlug('premium-combed-cotton-tee'),
-        bySlug('breathable-linen-casual-shirt'),
-        bySlug('classic-pique-cotton-polo'),
-      ],
-    },
-    {
-      key: 'bottomwear',
-      heading: t.megaBottomwear,
-      products: [bySlug('comfort-stretch-chinos')],
-    },
-    {
-      key: 'traditional',
-      heading: t.megaTraditional,
-      products: [bySlug('classic-cotton-panjabi')],
-    },
-  ];
+  // FabriLife-style panel content — CATEGORY links, not product names
+  // (Jaber, 2026-11-29, from the FabriLife mega-menu screenshot). The
+  // columns are derived from the product data, so they fill out as she
+  // adds products — nothing invented. One shared panel serves Shop AND
+  // the audience items (Men / Women / Teens / Kids): hovering any of
+  // them opens the panel with that item's columns.
+  type MegaLink = { href: string; label: string };
+  type MegaColumn = { key: string; heading: string; links: MegaLink[] };
+  const groupHeading = (g: string) =>
+    g === 'topwear'
+      ? t.megaTopwear
+      : g === 'bottomwear'
+        ? t.megaBottomwear
+        : g === 'traditional'
+          ? t.megaTraditional
+          : g;
+  const categoryLink = (p: Product): MegaLink => ({
+    // The shop reads #/shop/category/<name> (its parseHash); until the
+    // shop restore lands, this degrades to the plain shop listing.
+    href: `${VERCEL_URL}#/shop/category/${encodeURIComponent(p.category)}`,
+    label: lang === 'bn' ? p.categoryBn : p.category,
+  });
+  const distinctCategoryLinks = (ps: Product[]): MegaLink[] => {
+    const seen = new Set<string>();
+    const links: MegaLink[] = [];
+    for (const p of ps) {
+      if (seen.has(p.category)) continue;
+      seen.add(p.category);
+      links.push(categoryLink(p));
+    }
+    return links;
+  };
+  // Columns for a set of products: one column per group present, listing
+  // that group's DISTINCT categories (a category appears once even if
+  // several products share it).
+  const groupColumns = (ps: Product[]): MegaColumn[] => {
+    const byGroup = new Map<string, Product[]>();
+    for (const p of ps) {
+      const list = byGroup.get(p.group) ?? [];
+      list.push(p);
+      byGroup.set(p.group, list);
+    }
+    const ordered = [
+      ...GROUP_ORDER.filter((g) => byGroup.has(g)),
+      ...[...byGroup.keys()].filter((g) => !GROUP_ORDER.includes(g)),
+    ];
+    return ordered.map((g) => ({
+      key: g,
+      heading: groupHeading(g),
+      links: distinctCategoryLinks(byGroup.get(g)!),
+    }));
+  };
+  // Columns for Teens / Kids: one column per sub-audience (Teen Boys /
+  // Teen Girls, Boys / Girls) listing that sub-audience's categories;
+  // products tagged directly with the top audience get their own column.
+  // Teens is never nested inside Kids — each has its own columns.
+  const subColumns = (aud: 'teens' | 'kids', ps: Product[]): MegaColumn[] => {
+    const subs: { key: string; audience: string; heading: string }[] =
+      aud === 'teens'
+        ? [
+            { key: 'teens-boys', audience: 'teens-boys', heading: t.audTeenBoys },
+            { key: 'teens-girls', audience: 'teens-girls', heading: t.audTeenGirls },
+          ]
+        : [
+            { key: 'kids-boys', audience: 'kids-boys', heading: t.audBoys },
+            { key: 'kids-girls', audience: 'kids-girls', heading: t.audGirls },
+          ];
+    const cols: MegaColumn[] = [];
+    for (const s of subs) {
+      const sub = ps.filter((p) => p.audience === s.audience);
+      if (sub.length === 0) continue;
+      cols.push({ key: s.key, heading: s.heading, links: distinctCategoryLinks(sub) });
+    }
+    const direct = ps.filter((p) => p.audience === aud);
+    if (direct.length > 0) {
+      cols.push({
+        key: aud,
+        heading: aud === 'teens' ? t.audTeens : t.audKids,
+        links: distinctCategoryLinks(direct),
+      });
+    }
+    return cols;
+  };
+  const audLabel = (aud: TopAudience) =>
+    aud === 'men' ? t.audMen : aud === 'women' ? t.audWomen : aud === 'teens' ? t.audTeens : t.audKids;
   const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
+  // The panel for whatever is open right now (null = closed).
+  const panel =
+    menuOpen === null
+      ? null
+      : menuOpen === 'shop'
+        ? {
+            columns: groupColumns(PRODUCTS),
+            newArrivals,
+            viewAllHref: vercelShop,
+            viewAllLabel: t.viewAll,
+          }
+        : {
+            columns:
+              menuOpen === 'men' || menuOpen === 'women'
+                ? groupColumns(productsOfAudience(PRODUCTS, menuOpen))
+                : subColumns(menuOpen, productsOfAudience(PRODUCTS, menuOpen)),
+            newArrivals: productsOfAudience(PRODUCTS, menuOpen).filter((p) => p.badge === 'new'),
+            viewAllHref: `${VERCEL_URL}#/shop/audience/${menuOpen}`,
+            viewAllLabel: `${t.viewAll} ${audLabel(menuOpen)}`,
+          };
   useEffect(() => {
-    if (!megaOpen) return;
+    if (menuOpen === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMegaOpen(false);
+      if (e.key === 'Escape') setMenuOpen(null);
     };
     const onDown = (e: MouseEvent) => {
-      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setMegaOpen(false);
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setMenuOpen(null);
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
@@ -220,7 +278,7 @@ function Header({
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
     };
-  }, [megaOpen]);
+  }, [menuOpen]);
   useEffect(
     () => () => {
       if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
@@ -256,29 +314,39 @@ function Header({
           <a href="/" className={pillLink}>
             {t.home}
           </a>
-          {/* Shop — hover AND click open the mega menu; click
-              toggles it. The panel itself lives below. */}
-          <div
-            onMouseEnter={openMenu}
-            onMouseMove={handleTriggerMove}
-            onMouseLeave={scheduleClose}
-          >
-            <button
-              type="button"
-              onClick={toggleMenu}
-              aria-expanded={megaOpen}
+          {/* Shop — HOVER opens the mega menu (no chevron, Jaber);
+              CLICKING Shop goes to the shop page. The panel lives below. */}
+          <div onMouseEnter={() => openMenu('shop')} onMouseLeave={scheduleClose}>
+            <a
+              href={vercelShop}
               aria-haspopup="true"
+              aria-expanded={menuOpen === 'shop'}
               className={`inline-flex cursor-pointer items-center gap-1 ${pillLink} ${
-                megaOpen ? 'bg-[#eff2f5] text-[#161a1d] dark:bg-[#26292e] dark:text-[#f0f2ed]' : ''
+                menuOpen === 'shop' ? 'bg-[#eff2f5] text-[#161a1d] dark:bg-[#26292e] dark:text-[#f0f2ed]' : ''
               }`}
             >
               {t.shop}
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${megaOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
+            </a>
           </div>
+          {/* Audience nav — Men / Women / Teens / Kids, DATA-DRIVEN:
+              an item appears only when at least one product carries that
+              audience (see presentAudiences). Hovering opens the SAME
+              shared mega panel as Shop, with that audience's columns;
+              clicking the label goes to that audience's shop page. */}
+          {presentAudiences(PRODUCTS).map((aud) => (
+            <div key={aud} onMouseEnter={() => openMenu(aud)} onMouseLeave={scheduleClose}>
+              <a
+                href={`${VERCEL_URL}#/shop/audience/${aud}`}
+                aria-haspopup="true"
+                aria-expanded={menuOpen === aud}
+                className={`inline-flex cursor-pointer items-center gap-1 ${pillLink} ${
+                  menuOpen === aud ? 'bg-[#eff2f5] text-[#161a1d] dark:bg-[#26292e] dark:text-[#f0f2ed]' : ''
+                }`}
+              >
+                {audLabel(aud)}
+              </a>
+            </div>
+          ))}
           <a href="#contact" className={pillLink}>
             {t.contact}
           </a>
@@ -347,7 +415,7 @@ function Header({
           photos + truncated names, and "View all" in orange at the
           bottom left. Only our 5 real products, Neyli colours, works
           in dark and light mode. */}
-      {megaOpen && (
+      {panel !== null && (
         <div
           className="absolute left-1/2 top-full hidden w-[min(980px,calc(100vw-2rem))] -translate-x-1/2 rounded-b-lg border border-[#dfe3e8] bg-white shadow-[0_24px_50px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:shadow-[0_24px_50px_rgba(0,0,0,0.5)] md:block"
           onMouseEnter={cancelClose}
@@ -355,21 +423,22 @@ function Header({
         >
           <div className="px-6 py-6">
             <div className="flex gap-8">
-              {/* Left: three text-link columns */}
+              {/* Left: text-link columns — CATEGORY links (FabriLife
+                  pattern), derived from the product data. */}
               <div className="flex flex-1 gap-10">
-                {megaGroups.map((g) => (
+                {panel.columns.map((g) => (
                   <div key={g.key} className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
                       {g.heading}
                     </p>
                     <ul className="mt-3 space-y-2.5">
-                      {g.products.map((p) => (
-                        <li key={p.id}>
+                      {g.links.map((l) => (
+                        <li key={l.href}>
                           <a
-                            href={vercelProduct(p.slug)}
+                            href={l.href}
                             className="text-sm text-[#3d444a] transition-colors hover:text-[#056dc4] dark:text-[#c9cdc4] dark:hover:text-[#0c96fe]"
                           >
-                            {lang === 'bn' ? p.nameBn : p.name}
+                            {l.label}
                           </a>
                         </li>
                       ))}
@@ -377,15 +446,17 @@ function Header({
                   </div>
                 ))}
               </div>
-              {/* Vertical divider */}
+              {/* Vertical divider + NEW ARRIVALS, 2x2 photo grid — only
+                  when this panel has new products. */}
+              {panel.newArrivals.length > 0 && (
+                <>
               <div aria-hidden="true" className="w-px shrink-0 self-stretch bg-[#dfe3e8] dark:bg-[#2e3237]" />
-              {/* Right: NEW ARRIVALS, 2x2 photo grid */}
               <div className="w-[296px] shrink-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
                   {t.megaNewArrivals}
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-3">
-                  {newArrivals.map((p) => (
+                  {panel.newArrivals.map((p) => (
                     <a key={p.id} href={vercelProduct(p.slug)} className="group/na block min-w-0">
                       <div className="overflow-hidden rounded-md border border-[#dfe3e8] bg-white transition-colors duration-200 group-hover/na:border-[#0c63e5] dark:border-[#2e3237] dark:bg-[#26292e] dark:group-hover/na:border-[#0c96fe]">
                         <img
@@ -403,14 +474,18 @@ function Header({
                   ))}
                 </div>
               </div>
+                </>
+              )}
             </div>
-            {/* Bottom left: View all, in orange like FabriLife's red */}
-            <div className="mt-5">
+            {/* Bottom bar: "View All" at the bottom left, under a divider
+                line (FabriLife pattern) — "View All Men" etc. on audience
+                panels. */}
+            <div className="mt-5 border-t border-[#dfe3e8] pt-4 dark:border-[#2e3237]">
               <a
-                href={vercelShop}
+                href={panel.viewAllHref}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#ea580c] transition-colors hover:text-[#c2410c] dark:text-[#f97316] dark:hover:text-[#fb923c]"
               >
-                {t.viewAll5} <ChevronRight size={14} />
+                {panel.viewAllLabel} <ChevronRight size={14} />
               </a>
             </div>
           </div>
@@ -444,32 +519,20 @@ function Header({
             </button>
             {mobileCat && (
               <div className="mb-1 ml-3 space-y-4 border-l-2 border-[#dfe3e8] pl-3 dark:border-[#2e3237]">
-                {megaGroups.map((g) => (
+                {groupColumns(PRODUCTS).map((g) => (
                   <div key={g.key}>
                     <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
                       {g.heading}
                     </p>
                     <div className="mt-2 flex flex-col gap-1">
-                      {g.products.map((p) => (
+                      {g.links.map((l) => (
                         <a
-                          key={p.id}
-                          href={vercelProduct(p.slug)}
+                          key={l.href}
+                          href={l.href}
                           onClick={() => setMobileNav(false)}
-                          className="flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+                          className="rounded-md px-2 py-2 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
                         >
-                          <img
-                            src={p.image}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            className="h-10 w-10 shrink-0 rounded bg-[#f4f5f2] object-contain dark:bg-[#26292e]"
-                          />
-                          <span className="min-w-0 flex-1 truncate">
-                            {lang === 'bn' ? p.nameBn : p.name}
-                          </span>
-                          <span className="text-xs tabular-nums text-[#636b73] dark:text-[#9aa0a6]">
-                            {formatTaka(p.price)}
-                          </span>
+                          {l.label}
                         </a>
                       ))}
                     </div>
@@ -506,10 +569,22 @@ function Header({
                   onClick={() => setMobileNav(false)}
                   className="inline-flex items-center gap-1 px-2 py-2 text-xs font-semibold text-[#ea580c] dark:text-[#f97316]"
                 >
-                  {t.viewAll5} <ChevronRight size={14} />
+                  {t.viewAll} <ChevronRight size={14} />
                 </a>
               </div>
             )}
+            {/* Audience links on mobile — plain links, no hover on touch.
+                Only audiences that have products appear (data-driven). */}
+            {presentAudiences(PRODUCTS).map((aud) => (
+              <a
+                key={aud}
+                href={`${VERCEL_URL}#/shop/audience/${aud}`}
+                onClick={() => setMobileNav(false)}
+                className="flex h-11 items-center rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+              >
+                {aud === 'men' ? t.audMen : aud === 'women' ? t.audWomen : aud === 'teens' ? t.audTeens : t.audKids}
+              </a>
+            ))}
             <a
               href="#contact"
               onClick={() => setMobileNav(false)}
@@ -715,6 +790,23 @@ function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[]
       hero: true,
     });
   }
+
+  // 4) One section per top-level audience that has products (Men / Women /
+  // Teens / Kids) — appears automatically when the audience's first
+  // product is added; an audience with no products renders NOTHING.
+  // Teens is its own section, never inside Kids.
+  for (const aud of presentAudiences(PRODUCTS)) {
+    const ps = productsOfAudience(PRODUCTS, aud);
+    if (ps.length === 0) continue;
+    sections.push({
+      key: `audience-${aud}`,
+      eyebrow: aud === 'men' ? 'MEN' : aud === 'women' ? 'WOMEN' : aud === 'teens' ? 'TEENS' : 'KIDS',
+      title:
+        aud === 'men' ? t.audMen : aud === 'women' ? t.audWomen : aud === 'teens' ? t.audTeens : t.audKids,
+      products: ps,
+      hero: true,
+    });
+  }
   return sections;
 }
 
@@ -738,11 +830,15 @@ function HomeSectionBlock({
   t: Record<string, string>;
   lang: Lang;
 }) {
-  // Hero card = the section's first product (sections with a hero only —
-  // New Arrivals has none). The thumbs show the rest, so no product is
-  // shown twice. A 1-product section is just its hero.
-  const [hero, ...rest] = section.products;
-  const thumbs = section.hero ? rest : section.products;
+  // Hero card = the section's MOST BEAUTIFUL product: the first product
+  // carrying the featured flag; if a category has no featured product,
+  // fall back to its first product (Jaber, 2026-11-29). The hero is
+  // TAKEN FROM the products — never a separate/uploaded image — and it
+  // never also appears in the thumbs. A 1-product section is just its hero.
+  const hero = section.products.find((p) => p.featured) ?? section.products[0];
+  const thumbs = section.hero
+    ? section.products.filter((p) => p.slug !== hero.slug)
+    : section.products;
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-6 sm:px-6 md:py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -762,36 +858,61 @@ function HomeSectionBlock({
       </div>
       {/* 5-column grid (Jaber, from her screenshots): the big hero takes 2
           columns × 2 rows (= 4 small thumbs); beside it, 3 columns of small
-          square thumbs. New Arrivals has no hero — just the thumbs. */}
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
-        {/* Big hero card: first product's photo, name + price overlaid at
-            the bottom (her HomeLayoutHeroCard pattern). Spans 2 rows; on
-            odd sections it sits on the right (col-start-2), otherwise left. */}
+          square thumbs. New Arrivals has no hero — just the thumbs.
+          Geometry (Jaber, 2026-11-29 — the blank strip under the hero):
+          the hero is square at 2 cols + 1 gap wide, so two thumb rows
+          equal it EXACTLY only when the thumbs carry no bottom padding
+          and the row gap equals the column gap: gap-y-4 (16px) + pb-0.
+          The price pill hangs 12px below each thumb into that 16px gap,
+          so nothing overlaps. View More sits -bottom-12 below the last
+          card, keeping the same 2px clearance under the pill. */}
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+        {/* Big hero card: the section's featured product's photo, shown
+            big and SQUARE — nothing written on it at all (no name, no
+            price, no section label; Jaber, 2026-11-29). Spans 2 rows.
+            The wrapper is the grid item (relative) so that a hero-only
+            section's View More can anchor directly under the hero card,
+            right-aligned with the hero's right edge — never floating in
+            empty section space (live check, 2026-11-29). */}
         {section.hero && (
-        <a
-          href={vercelProduct(hero.slug)}
-          className="group relative col-span-2 block overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)] lg:row-span-2"
-        >
-          <img
-            src={hero.image}
-            alt={lang === 'bn' ? hero.nameBn : hero.name}
-            loading="lazy"
-            decoding="async"
-            className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover:scale-[1.04] dark:bg-[#26292e] lg:aspect-auto lg:h-full"
-          />
-          {hero.badge === 'new' && (
-            <span className="absolute left-2 top-2 rounded-full bg-[#0b2a4a] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
-              {t.newBadge}
-            </span>
+        <div className="relative col-span-2 lg:row-span-2">
+          {/* Pure clean hero image — NOTHING written on it: no name, no
+              price, not even the section label (Jaber, 2026-11-29). The
+              photo is the section's featured product, square on every
+              screen, full photo visible, never cropped. NEW badge stays —
+              that is not a name or a price. Clicking goes to that
+              product's page. */}
+          <a
+            href={vercelProduct(hero.slug)}
+            className="group relative block overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)]"
+          >
+            <img
+              src={hero.image}
+              alt={lang === 'bn' ? hero.nameBn : hero.name}
+              loading="lazy"
+              decoding="async"
+              className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover:scale-[1.04] dark:bg-[#26292e]"
+            />
+            {hero.badge === 'new' && (
+              <span className="absolute left-2 top-2 rounded-full bg-[#0b2a4a] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
+                {t.newBadge}
+              </span>
+            )}
+          </a>
+          {/* Hero-only section (no thumbs): View More sits directly under
+              the hero card, right-aligned with the hero's right edge —
+              the same small button as on the last thumb, never floating
+              in empty section space. -bottom-12 keeps the same 2px
+              clearance under the price-pill line as the last-card one. */}
+          {thumbs.length === 0 && (
+            <a
+              href={vercelShop}
+              className="absolute -bottom-12 right-0 z-10 inline-flex items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-3.5 py-2 text-xs font-semibold text-[#161a1d] shadow-md transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
+            >
+              {t.viewMore} <ChevronRight size={15} />
+            </a>
           )}
-          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-4 pb-4 pt-12 text-white">
-            <span className="block text-[11px] font-bold uppercase tracking-[0.2em]">{section.eyebrow}</span>
-            <span className="mt-1 block font-display text-2xl font-medium leading-tight">
-              {lang === 'bn' ? hero.nameBn : hero.name}
-            </span>
-            <span className="mt-1 block font-mono text-sm tabular-nums">{formatTaka(hero.price)}</span>
-          </span>
-        </a>
+        </div>
         )}
         {thumbs.map((p, i) =>
           i === thumbs.length - 1 ? (
@@ -800,10 +921,13 @@ function HomeSectionBlock({
               {/* View More — on the bottom-right corner of the last card
                   (her screenshots): a small white button, just below the
                   card's corner so it never covers the price pill. It opens
-                  the shop, where the whole section's products are listed. */}
+                  the shop, where the whole section's products are listed.
+                  -bottom-12 (not -bottom-8): with the thumbs' bottom
+                  padding removed, this keeps the same 2px clearance
+                  under the price pill. */}
               <a
                 href={vercelShop}
-                className="absolute -bottom-8 right-0 z-10 inline-flex items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-3.5 py-2 text-xs font-semibold text-[#161a1d] shadow-md transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
+                className="absolute -bottom-12 right-0 z-10 inline-flex items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-3.5 py-2 text-xs font-semibold text-[#161a1d] shadow-md transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
               >
                 {t.viewMore} <ChevronRight size={15} />
               </a>
@@ -813,18 +937,6 @@ function HomeSectionBlock({
           ),
         )}
       </div>
-      {/* A section with no thumbs (hero only) still gets its View More,
-          as a small button at the bottom-right. */}
-      {thumbs.length === 0 && (
-        <div className="mt-6 flex justify-end">
-          <a
-            href={vercelShop}
-            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-5 text-sm font-semibold text-[#161a1d] shadow-sm transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
-          >
-            {t.viewMore} <ChevronRight size={18} />
-          </a>
-        </div>
-      )}
     </section>
   );
 }
@@ -840,7 +952,7 @@ function ProductCard({ lang, product }: { lang: Lang; product: Product }) {
   return (
     <a
       href={vercelProduct(product.slug)}
-      className="group block pb-4 transition-transform duration-200 hover:-translate-y-1"
+      className="group block transition-transform duration-200 hover:-translate-y-1"
     >
       <div className="relative">
         <div className="relative aspect-square overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)]">
@@ -852,8 +964,10 @@ function ProductCard({ lang, product }: { lang: Lang; product: Product }) {
             className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover:scale-[1.04] dark:bg-[#26292e]"
           />
         </div>
-        {/* Price pill — centred, straddling the photo's bottom edge. */}
-        <span className="absolute bottom-0 left-1/2 flex translate-y-1/2 -translate-x-1/2 items-baseline gap-1.5 whitespace-nowrap rounded-md bg-white px-3 py-1.5 text-sm font-bold tabular-nums text-[#161a1d] shadow-[0_2px_10px_rgba(0,0,0,0.18)] dark:bg-[#26292e] dark:text-[#f0f2ed]">
+        {/* Price pill — small and compact (Jaber, 2026-11-29: the old pill
+            was too big): centred, straddling the photo's bottom edge,
+            hugging the price text. */}
+        <span className="absolute bottom-0 left-1/2 flex translate-y-1/2 -translate-x-1/2 items-baseline gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold tabular-nums text-[#161a1d] shadow-[0_1px_6px_rgba(0,0,0,0.15)] dark:bg-[#26292e] dark:text-[#f0f2ed]">
           {onSale ? (
             <>
               <span className="font-mono">{formatTaka(product.discountPrice!)}</span>
@@ -942,27 +1056,75 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
             <p className="mt-4 text-sm leading-relaxed text-[#f0f2ed]/70">
               {lang === 'bn' ? site.brandTaglineBn : site.brandTagline}
             </p>
-            {/* Real links only: shop on Vercel; track + policies on Render. */}
+            {/* Real link only: shop on Vercel. Track order + policies live
+                in the Help column, so all four columns weigh the same. */}
             <nav className="mt-5 space-y-2.5">
               <a href={vercelShop} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.shop}
               </a>
-              <a href={`${RENDER_ORIGIN}/track-order`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
-                {t.footerTrackOrder}
-              </a>
-              <a href={`${RENDER_ORIGIN}/policy/shipping`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
-                {t.footerShippingPolicy}
-              </a>
-              <a href={`${RENDER_ORIGIN}/policy/returns`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
-                {t.footerReturnsPolicy}
-              </a>
-              <a href={`${RENDER_ORIGIN}/policy/privacy`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
-                {t.footerPrivacyPolicy}
-              </a>
-              <a href={`${RENDER_ORIGIN}/policy/contact`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
-                {t.contact}
-              </a>
             </nav>
+            {/* Customer Service lives here now (was column 2): brand +
+                contact together, so column 1 is not the lightest one. */}
+            <div className="mt-6 space-y-3 border-t border-white/10 pt-6">
+              <h4 className="text-sm font-medium">{t.footerService}</h4>
+              <div className="space-y-2.5 text-sm">
+                <a
+                  href={`tel:${site.contactPhone.replace(/\s+/g, '')}`}
+                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+                >
+                  <Phone className="h-4 w-4" />
+                  <span className="font-mono tabular-nums">{site.contactPhone}</span>
+                </a>
+                <a
+                  href={`mailto:${site.contactEmail}`}
+                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+                >
+                  <Mail className="h-4 w-4" />
+                  <span>{site.contactEmail}</span>
+                </a>
+                {/* WhatsApp — CONTACT ONLY (Jaber): a help/inquiry link in
+                    Customer Service, never an order button. The number comes
+                    from admin Settings; the prefilled text is a generic
+                    inquiry, never an order. */}
+                <a
+                  href={`https://wa.me/${site.whatsappNumber}?text=${encodeURIComponent(
+                    lang === 'bn'
+                      ? 'আসসালামু আলাইকুম, Neyli Life সম্পর্কে জানতে চাই।'
+                      : 'Hello, I would like to know more about Neyli Life.',
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+                >
+                  {/* WhatsApp mark, OUTLINE ONLY (Jaber, 2026-11-29: the
+                      lucide MessageCircle bubble was ugly/generic). The real
+                      WhatsApp shape — speech bubble with tail + phone
+                      handset — drawn as a stroke (fill none, stroke
+                      currentColor, width 2, round joins) so it matches the
+                      Phone/Mail lucide outline icons exactly: same h-4 w-4,
+                      same colour. No filled logo, no green. Geometry is the
+                      canonical WhatsApp mark (simple-icons path, verified):
+                      the outer bubble contour + the handset, as two stroked
+                      paths. The full filled path is NOT stroked as-is —
+                      it would double-stroke the bubble ring. */}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                  >
+                    <path d="M20.463 3.488A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
+                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347Z" />
+                  </svg>
+                  <span>{t.footerWhatsappUs}</span>
+                </a>
+                <p className="text-xs leading-relaxed text-[#f0f2ed]/70">{site.shopAddress}</p>
+              </div>
+            </div>
           </div>
 
           {/* Col 2: subscribe (real backend) + customer service */}
@@ -999,44 +1161,6 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
                 <p className="mt-2 text-xs font-semibold text-[#f87171]">{t.footerSubscribeError}</p>
               )}
             </form>
-
-            <div className="mt-6 space-y-3 border-t border-white/10 pt-6">
-              <h4 className="text-sm font-medium">{t.footerService}</h4>
-              <div className="space-y-2.5 text-sm">
-                <a
-                  href={`tel:${site.contactPhone.replace(/\s+/g, '')}`}
-                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
-                >
-                  <Phone className="h-4 w-4" />
-                  <span className="font-mono tabular-nums">{site.contactPhone}</span>
-                </a>
-                <a
-                  href={`mailto:${site.contactEmail}`}
-                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
-                >
-                  <Mail className="h-4 w-4" />
-                  <span>{site.contactEmail}</span>
-                </a>
-                {/* WhatsApp — CONTACT ONLY (Jaber): a help/inquiry link in
-                    Customer Service, never an order button. The number comes
-                    from admin Settings; the prefilled text is a generic
-                    inquiry, never an order. */}
-                <a
-                  href={`https://wa.me/${site.whatsappNumber}?text=${encodeURIComponent(
-                    lang === 'bn'
-                      ? 'আসসালামু আলাইকুম, Neyli Life সম্পর্কে জানতে চাই।'
-                      : 'Hello, I would like to know more about Neyli Life.',
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>{t.footerWhatsappUs}</span>
-                </a>
-                <p className="text-xs leading-relaxed text-[#f0f2ed]/70">{site.shopAddress}</p>
-              </div>
-            </div>
             <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-[#f0f2ed]/60">
               {t.trustDelivery} ·{' '}
               {lang === 'bn'
@@ -1048,11 +1172,11 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
           {/* Col 3: follow us — round icons — + payment methods */}
           <div>
             <h3 className="text-base font-medium">{t.footerFollow}</h3>
-            {/* Follow Us — Facebook, Instagram, TikTok, YouTube. The URLs come
-                from admin Settings (siteSettings); the TikTok and YouTube
-                icons show ONLY when a real URL is set there — never a
-                guessed handle. */}
-            <div className="mt-4 flex gap-3">
+            {/* Follow Us — Facebook, Instagram, TikTok, YouTube, X, Threads.
+                The URLs come from admin Settings (siteSettings); the TikTok,
+                YouTube, X and Threads icons show ONLY when a real URL is set
+                there — never a guessed handle. */}
+            <div className="mt-4 flex flex-wrap gap-3">
               <a
                 href={site.facebookUrl}
                 target="_blank"
@@ -1101,6 +1225,37 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
                   <Youtube className="h-5 w-5 text-[#f0f2ed]/70" />
                 </a>
               )}
+              {site.twitterUrl && (
+                <a
+                  href={site.twitterUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="X (Twitter)"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+                >
+                  {/* X brand mark (simple-icons path); lucide has no X logo. */}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    className="h-5 w-5 text-[#f0f2ed]/70"
+                  >
+                    <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+                  </svg>
+                </a>
+              )}
+              {site.threadsUrl && (
+                <a
+                  href={site.threadsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Threads"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+                >
+                  {/* Threads — lucide AtSign (@); lucide has no Threads mark. */}
+                  <AtSign className="h-5 w-5 text-[#f0f2ed]/70" />
+                </a>
+              )}
             </div>
             <p className="mt-4 text-sm leading-relaxed text-[#f0f2ed]/60">{t.footerFollowSub}</p>
             <div className="mt-6 border-t border-white/10 pt-5">
@@ -1123,6 +1278,15 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
             <nav className="mt-4 space-y-2.5">
               <a href={`${RENDER_ORIGIN}/track-order`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerTrackOrder}
+              </a>
+              <a href={`${RENDER_ORIGIN}/policy/shipping`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerShippingPolicy}
+              </a>
+              <a href={`${RENDER_ORIGIN}/policy/returns`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerReturnsPolicy}
+              </a>
+              <a href={`${RENDER_ORIGIN}/policy/privacy`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerPrivacyPolicy}
               </a>
               <a href={`${RENDER_ORIGIN}/policy/contact`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerContactUs}
