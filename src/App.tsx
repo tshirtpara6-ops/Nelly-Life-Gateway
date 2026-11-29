@@ -784,7 +784,7 @@ function buildHomeSections(t: Record<string, string>, lang: Lang, site: SiteSett
   if (featured.length > 0) {
     sections.push({
       key: 'featured',
-      eyebrow: t.only5,
+      eyebrow: t.featuredLabel,
       title: t.featured,
       sub: t.featuredSub,
       products: [...featured, ...demos.filter((p) => p.featured)],
