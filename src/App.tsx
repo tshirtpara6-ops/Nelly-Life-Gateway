@@ -106,16 +106,21 @@ function Header({
   dark: boolean;
   toggleTheme: () => void;
 }) {
-  // Hover mega menu (Jaber's Figma design, made more perfect after the
-  // 2026 best-practice research): hovering "Shop" opens a clean window
-  // below the header with the 5 categories as thumbnail tiles. Opens
-  // instantly on hover/focus; closes 150ms after the mouse leaves the
-  // nav + panel zone (Nielsen Norman hover-delay rule, so the panel
-  // never vanishes while the cursor travels down to it), on Escape,
-  // on outside click, or on tap of the Shop button (touch devices).
+  // Mega menu — FabriLife style, as Jaber chose from her screenshot:
+  // three plain text-link columns (TOPWEAR / BOTTOMWEAR / TRADITIONAL),
+  // a vertical divider, then NEW ARRIVALS with a 2x2 grid of the 2 NEW
+  // products' photos, and "View all" in orange at the bottom left.
+  // Opens on hover, focus AND click; closes 150ms after the mouse
+  // leaves the nav + panel zone (Nielsen Norman hover-delay rule),
+  // on Escape, or on outside click. Click toggles it — the v5 bug
+  // (click closed it and hover would not reopen until the pointer left
+  // and came back) is fixed: pointer movement over the trigger reopens
+  // it, after a short guard so the click's own movement does not
+  // instantly reopen the panel it just closed.
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileCat, setMobileCat] = useState(false);
   const closeTimer = useRef<number | null>(null);
+  const closedByClickAt = useRef(0);
   const headerRef = useRef<HTMLElement | null>(null);
 
   const cancelClose = () => {
@@ -132,6 +137,48 @@ function Header({
     cancelClose();
     setMegaOpen(true);
   };
+  const toggleMenu = () => {
+    if (megaOpen) {
+      // Remember the click-close so the pointer movement caused by the
+      // click itself does not instantly reopen the panel.
+      closedByClickAt.current = Date.now();
+      setMegaOpen(false);
+    } else {
+      cancelClose();
+      setMegaOpen(true);
+    }
+  };
+  // Hover must reopen the panel even when the pointer never left the
+  // trigger (right after a click closed it): mouseenter does not refire,
+  // so pointer movement over the trigger reopens it instead.
+  const handleTriggerMove = () => {
+    if (!megaOpen && Date.now() - closedByClickAt.current > 300) openMenu();
+  };
+
+  // FabriLife-style grouping of our 5 real products — no invented items.
+  const bySlug = (slug: string) => PRODUCTS.find((p) => p.slug === slug)!;
+  const megaGroups = [
+    {
+      key: 'topwear',
+      heading: t.megaTopwear,
+      products: [
+        bySlug('premium-combed-cotton-tee'),
+        bySlug('breathable-linen-casual-shirt'),
+        bySlug('classic-pique-cotton-polo'),
+      ],
+    },
+    {
+      key: 'bottomwear',
+      heading: t.megaBottomwear,
+      products: [bySlug('comfort-stretch-chinos')],
+    },
+    {
+      key: 'traditional',
+      heading: t.megaTraditional,
+      products: [bySlug('classic-cotton-panjabi')],
+    },
+  ];
+  const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
   useEffect(() => {
     if (!megaOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -177,12 +224,16 @@ function Header({
           <a href={VERCEL_URL} className={pillLink}>
             {t.home}
           </a>
-          {/* Shop — hover (and focus) opens the mega menu; click toggles it
-              for touch/keyboard users. The panel itself lives below. */}
-          <div onMouseEnter={openMenu} onMouseLeave={scheduleClose}>
+          {/* Shop — hover, focus AND click all open the mega menu; click
+              toggles it. The panel itself lives below. */}
+          <div
+            onMouseEnter={openMenu}
+            onMouseMove={handleTriggerMove}
+            onMouseLeave={scheduleClose}
+          >
             <button
               type="button"
-              onClick={() => setMegaOpen((v) => !v)}
+              onClick={toggleMenu}
               onFocus={openMenu}
               aria-expanded={megaOpen}
               aria-haspopup="true"
@@ -258,54 +309,78 @@ function Header({
         </div>
       </div>
 
-      {/* Mega menu panel — Jaber's design: one clean window under the
-          header, 5 category tiles with the product photos as thumbnails
-          (same 5 images, no new files), each tile opening its product
-          page on Vercel; "View all" opens the Vercel shop. Minimal text,
-          Neyli colours, works in dark and light mode. */}
+      {/* Mega menu panel — FabriLife style, as Jaber chose from her
+          screenshot: three plain text-link columns on the left (small
+          orange caps headings), a vertical divider, then a NEW ARRIVALS
+          column on the right with a 2x2 grid of the 2 NEW products'
+          photos + truncated names, and "View all" in orange at the
+          bottom left. Only our 5 real products, Neyli colours, works
+          in dark and light mode. */}
       {megaOpen && (
         <div
-          className="absolute inset-x-0 top-full hidden border-b border-[#dfe3e8] bg-white shadow-[0_24px_50px_rgba(11,42,74,0.12)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:shadow-[0_24px_50px_rgba(0,0,0,0.45)] md:block"
+          className="absolute left-1/2 top-full hidden w-[min(980px,calc(100vw-2rem))] -translate-x-1/2 rounded-b-lg border border-[#dfe3e8] bg-white shadow-[0_24px_50px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:shadow-[0_24px_50px_rgba(0,0,0,0.5)] md:block"
           onMouseEnter={cancelClose}
           onMouseLeave={scheduleClose}
         >
-          <div className="mx-auto max-w-[1060px] px-4 py-5 sm:px-6">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
-                {t.shopByCategory}
-              </p>
+          <div className="px-6 py-6">
+            <div className="flex gap-8">
+              {/* Left: three text-link columns */}
+              <div className="flex flex-1 gap-10">
+                {megaGroups.map((g) => (
+                  <div key={g.key} className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
+                      {g.heading}
+                    </p>
+                    <ul className="mt-3 space-y-2.5">
+                      {g.products.map((p) => (
+                        <li key={p.id}>
+                          <a
+                            href={vercelProduct(p.slug)}
+                            className="text-sm text-[#3d444a] transition-colors hover:text-[#056dc4] dark:text-[#c9cdc4] dark:hover:text-[#0c96fe]"
+                          >
+                            {lang === 'bn' ? p.nameBn : p.name}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              {/* Vertical divider */}
+              <div aria-hidden="true" className="w-px shrink-0 self-stretch bg-[#dfe3e8] dark:bg-[#2e3237]" />
+              {/* Right: NEW ARRIVALS, 2x2 photo grid */}
+              <div className="w-[296px] shrink-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
+                  {t.megaNewArrivals}
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  {newArrivals.map((p) => (
+                    <a key={p.id} href={vercelProduct(p.slug)} className="group/na block min-w-0">
+                      <div className="overflow-hidden rounded-md border border-[#dfe3e8] bg-white transition-colors duration-200 group-hover/na:border-[#0c63e5] dark:border-[#2e3237] dark:bg-[#26292e] dark:group-hover/na:border-[#0c96fe]">
+                        <img
+                          src={p.image}
+                          alt={lang === 'bn' ? p.nameBn : p.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="aspect-square w-full object-cover transition-transform duration-300 group-hover/na:scale-[1.04]"
+                        />
+                      </div>
+                      <p className="mt-1.5 truncate text-xs font-medium text-[#3d444a] transition-colors group-hover/na:text-[#056dc4] dark:text-[#c9cdc4] dark:group-hover/na:text-[#0c96fe]">
+                        {lang === 'bn' ? p.nameBn : p.name}
+                      </p>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {/* Bottom left: View all, in orange like FabriLife's red */}
+            <div className="mt-5">
               <a
                 href={vercelShop}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#056dc4] dark:text-[#0c96fe]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#ea580c] transition-colors hover:text-[#c2410c] dark:text-[#f97316] dark:hover:text-[#fb923c]"
               >
                 {t.viewAll5} <ChevronRight size={14} />
               </a>
-            </div>
-            <div className="mt-4 grid grid-cols-5 gap-3 sm:gap-4">
-              {PRODUCTS.map((p) => (
-                <a key={p.id} href={vercelProduct(p.slug)} className="group/tile block min-w-0">
-                  <div className="relative overflow-hidden rounded-md border border-[#dfe3e8] bg-white transition-colors duration-200 group-hover/tile:border-[#0c63e5] dark:border-[#2e3237] dark:bg-[#26292e] dark:group-hover/tile:border-[#0c96fe]">
-                    <img
-                      src={p.image}
-                      alt={lang === 'bn' ? p.nameBn : p.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="aspect-square w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.04]"
-                    />
-                    {p.badge === 'new' && (
-                      <span className="absolute left-1.5 top-1.5 rounded-full bg-[#0b2a4a] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-white">
-                        {t.newBadge}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 truncate text-xs font-semibold text-[#161a1d] transition-colors group-hover/tile:text-[#056dc4] dark:text-[#f0f2ed] dark:group-hover/tile:text-[#0c96fe]">
-                    {lang === 'bn' ? p.categoryBn : p.category}
-                  </p>
-                  <p className="mt-0.5 text-[11px] tabular-nums text-[#636b73] dark:text-[#9aa0a6]">
-                    {formatTaka(p.price)}
-                  </p>
-                </a>
-              ))}
             </div>
           </div>
         </div>
@@ -321,8 +396,9 @@ function Header({
             >
               {t.home}
             </a>
-            {/* Mobile: Shop works by tap — expands the same 5 categories
-                inline (accordion), each opening its product page on Vercel. */}
+            {/* Mobile: Shop works by tap — expands the same FabriLife
+                content inline: the 3 link columns stacked, then NEW
+                ARRIVALS photos, then the View-all link. */}
             <button
               type="button"
               onClick={() => setMobileCat((v) => !v)}
@@ -336,33 +412,68 @@ function Header({
               />
             </button>
             {mobileCat && (
-              <div className="mb-1 ml-3 flex flex-col gap-1 border-l-2 border-[#dfe3e8] pl-3 dark:border-[#2e3237]">
-                {PRODUCTS.map((p) => (
-                  <a
-                    key={p.id}
-                    href={vercelProduct(p.slug)}
-                    onClick={() => setMobileNav(false)}
-                    className="flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
-                  >
-                    <img
-                      src={p.image}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="h-10 w-10 shrink-0 rounded object-cover"
-                    />
-                    <span className="min-w-0 flex-1 truncate">
-                      {lang === 'bn' ? p.categoryBn : p.category}
-                    </span>
-                    <span className="text-xs tabular-nums text-[#636b73] dark:text-[#9aa0a6]">
-                      {formatTaka(p.price)}
-                    </span>
-                  </a>
+              <div className="mb-1 ml-3 space-y-4 border-l-2 border-[#dfe3e8] pl-3 dark:border-[#2e3237]">
+                {megaGroups.map((g) => (
+                  <div key={g.key}>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
+                      {g.heading}
+                    </p>
+                    <div className="mt-2 flex flex-col gap-1">
+                      {g.products.map((p) => (
+                        <a
+                          key={p.id}
+                          href={vercelProduct(p.slug)}
+                          onClick={() => setMobileNav(false)}
+                          className="flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+                        >
+                          <img
+                            src={p.image}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="h-10 w-10 shrink-0 rounded object-cover"
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {lang === 'bn' ? p.nameBn : p.name}
+                          </span>
+                          <span className="text-xs tabular-nums text-[#636b73] dark:text-[#9aa0a6]">
+                            {formatTaka(p.price)}
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
                 ))}
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
+                    {t.megaNewArrivals}
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {newArrivals.map((p) => (
+                      <a
+                        key={p.id}
+                        href={vercelProduct(p.slug)}
+                        onClick={() => setMobileNav(false)}
+                        className="block min-w-0"
+                      >
+                        <img
+                          src={p.image}
+                          alt={lang === 'bn' ? p.nameBn : p.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="aspect-square w-full rounded-md object-cover"
+                        />
+                        <p className="mt-1 truncate text-xs font-medium text-[#3d444a] dark:text-[#c9cdc4]">
+                          {lang === 'bn' ? p.nameBn : p.name}
+                        </p>
+                      </a>
+                    ))}
+                  </div>
+                </div>
                 <a
                   href={vercelShop}
                   onClick={() => setMobileNav(false)}
-                  className="inline-flex items-center gap-1 px-2 py-2 text-xs font-semibold text-[#056dc4] dark:text-[#0c96fe]"
+                  className="inline-flex items-center gap-1 px-2 py-2 text-xs font-semibold text-[#ea580c] dark:text-[#f97316]"
                 >
                   {t.viewAll5} <ChevronRight size={14} />
                 </a>
