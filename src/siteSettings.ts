@@ -41,6 +41,14 @@ export interface SiteSettings {
   youtubeUrl: string; // '' = no YouTube icon in the footer
   twitterUrl: string; // '' = no X icon in the footer
   threadsUrl: string; // '' = no Threads icon in the footer
+  // Demo display products (see data/demoProducts.ts): showDemo is the
+  // master switch (default true — the home page is filled out with the
+  // demo catalogue until Jaber turns it off in admin Settings), and
+  // hiddenDemoIds hides individual demos by demoId (e.g. when a real
+  // product replaces one). Both are admin-set; until the admin sends
+  // them, the defaults below apply.
+  showDemo: boolean;
+  hiddenDemoIds: string[];
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -69,6 +77,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   youtubeUrl: '',
   twitterUrl: '',
   threadsUrl: '',
+  showDemo: true,
+  hiddenDemoIds: [],
 };
 
 export const RENDER_ORIGIN = 'https://nelly-life.onrender.com';
@@ -156,6 +166,16 @@ export function sanitizeSettings(raw: unknown): SiteSettings {
     youtubeUrl: isRealUrl(r.youtubeUrl) ? (r.youtubeUrl as string).trim() : '',
     twitterUrl: isRealUrl(r.twitterUrl) ? (r.twitterUrl as string).trim() : '',
     threadsUrl: isRealUrl(r.threadsUrl) ? (r.threadsUrl as string).trim() : '',
+    // showDemo defaults to true: it is false ONLY when the fetched value
+    // is explicitly false or 0 — a missing value, null, or anything else
+    // keeps the demo catalogue visible.
+    showDemo: r.showDemo === false || r.showDemo === 0 ? false : true,
+    // hiddenDemoIds accepts only a real array of strings; anything else
+    // (missing, a single string, an object, mixed types) becomes [].
+    // Non-string entries inside an array are dropped, not kept.
+    hiddenDemoIds: Array.isArray(r.hiddenDemoIds)
+      ? (r.hiddenDemoIds as unknown[]).filter((x): x is string => typeof x === 'string')
+      : [],
   };
 }
 
