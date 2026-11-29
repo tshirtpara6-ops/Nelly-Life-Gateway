@@ -28,6 +28,14 @@ export interface Product {
   /* Featured flag — drives the Featured section on the home page
      (same meaning as the admin panel's Featured checkbox). */
   featured?: boolean;
+  /* Demo display product (see data/demoProducts.ts) — fills out the
+     gateway home page while the real catalogue is small. Real products
+     never carry these fields. The word "demo" never appears on the
+     storefront; it is code-only, used for filtering (showDemo /
+     hiddenDemoIds in siteSettings.ts) and to keep demo products out of
+     the section heroes. */
+  demo?: boolean;
+  demoId?: string;
   /* Section group for the home page sections (data-driven): products are
      grouped by this field — 'topwear', 'bottomwear', 'traditional', or any
      future group (e.g. 'women', 'kids'). A group with no products renders
