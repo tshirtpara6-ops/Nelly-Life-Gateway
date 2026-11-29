@@ -628,9 +628,15 @@ function TrustStrip({ t, lang }: { t: Record<string, string>; lang: Lang }) {
    a group and its section disappears. No fallback products filling empty
    sections (her old project's fillSectionProducts — deliberately NOT
    copied). Each section: a big hero card (the section's first product
-   photo, alternating left/right down the page, like her HomePage.tsx)
-   + the remaining product cards + "আরও দেখুন" → Vercel shop. Every card
-   links to its Vercel product page. No cart/checkout/WhatsApp here.
+   photo, always on the left, like her screenshots) + the remaining
+   product cards. View More sits on the bottom-right corner of the last
+   card and opens the shop. Every card links to its Vercel product page.
+   No cart/checkout/WhatsApp here.
+   v6.4 (Jaber, from her screenshots, 2026-11-29): 5-column grid — hero
+   takes 2 cols × 2 rows (= 4 small thumbs), 3 cols of square thumbs
+   beside it; New Arrivals has NO hero, just two lines of square thumbs.
+   Small thumbs show only the price pill straddling the photo's bottom
+   edge (no name, no badges on the card).
    NOTE: the product list is still the built-in static list in this build
    — the live link (admin products → gateway) is a planned next phase. */
 
@@ -642,15 +648,19 @@ interface HomeSection {
   title: string;
   sub?: string;
   products: Product[];
+  /** false for New Arrivals: no big hero card — just two lines of small
+      square thumbs (Jaber, from her screenshots, 2026-11-29). */
+  hero: boolean;
 }
 
 function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[] {
   const sections: HomeSection[] = [];
 
   // 1) New Arrivals — the NEW-badge products (admin "নতুন আগমন" flag later).
+  // No hero here: just the thumbs, two lines.
   const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
   if (newArrivals.length > 0) {
-    sections.push({ key: 'new', eyebrow: 'NEW', title: t.megaNewArrivals, products: newArrivals });
+    sections.push({ key: 'new', eyebrow: 'NEW', title: t.megaNewArrivals, products: newArrivals, hero: false });
   }
 
   // 2) Featured — the products flagged featured (admin Featured checkbox).
@@ -662,6 +672,7 @@ function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[]
       title: t.featured,
       sub: t.featuredSub,
       products: featured,
+      hero: true,
     });
   }
 
@@ -701,6 +712,7 @@ function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[]
                 ? first.categoryBn
                 : first.category,
       products: ps,
+      hero: true,
     });
   }
   return sections;
@@ -710,8 +722,8 @@ function HomeSections({ t, lang }: { t: Record<string, string>; lang: Lang }) {
   const sections = buildHomeSections(t, lang);
   return (
     <>
-      {sections.map((section, i) => (
-        <HomeSectionBlock key={section.key} section={section} heroRight={i % 2 === 1} t={t} lang={lang} />
+      {sections.map((section) => (
+        <HomeSectionBlock key={section.key} section={section} t={t} lang={lang} />
       ))}
     </>
   );
@@ -719,18 +731,18 @@ function HomeSections({ t, lang }: { t: Record<string, string>; lang: Lang }) {
 
 function HomeSectionBlock({
   section,
-  heroRight,
   t,
   lang,
 }: {
   section: HomeSection;
-  heroRight: boolean;
   t: Record<string, string>;
   lang: Lang;
 }) {
-  // Hero card = the section's first product; the cards show the rest, so
-  // no product is shown twice. A 1-product section is just its hero.
+  // Hero card = the section's first product (sections with a hero only —
+  // New Arrivals has none). The thumbs show the rest, so no product is
+  // shown twice. A 1-product section is just its hero.
   const [hero, ...rest] = section.products;
+  const thumbs = section.hero ? rest : section.products;
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-6 sm:px-6 md:py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -747,22 +759,18 @@ function HomeSectionBlock({
           </h2>
           {section.sub && <p className="mt-2 text-sm text-[#636b73] dark:text-[#9aa0a6]">{section.sub}</p>}
         </div>
-        <a
-          href={vercelShop}
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#056dc4] dark:text-[#0c96fe]"
-        >
-          {t.viewMore} <ChevronRight size={18} />
-        </a>
       </div>
-      <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3">
+      {/* 5-column grid (Jaber, from her screenshots): the big hero takes 2
+          columns × 2 rows (= 4 small thumbs); beside it, 3 columns of small
+          square thumbs. New Arrivals has no hero — just the thumbs. */}
+      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
         {/* Big hero card: first product's photo, name + price overlaid at
             the bottom (her HomeLayoutHeroCard pattern). Spans 2 rows; on
             odd sections it sits on the right (col-start-2), otherwise left. */}
+        {section.hero && (
         <a
           href={vercelProduct(hero.slug)}
-          className={`group relative col-span-2 block overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)] ${
-            heroRight ? 'lg:col-start-2 lg:row-span-2 lg:row-start-1' : 'lg:row-span-2'
-          }`}
+          className="group relative col-span-2 block overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)] lg:row-span-2"
         >
           <img
             src={hero.image}
@@ -784,64 +792,77 @@ function HomeSectionBlock({
             <span className="mt-1 block font-mono text-sm tabular-nums">{formatTaka(hero.price)}</span>
           </span>
         </a>
-        {rest.map((p) => (
-          <ProductCard key={p.id} t={t} lang={lang} product={p} />
-        ))}
+        )}
+        {thumbs.map((p, i) =>
+          i === thumbs.length - 1 ? (
+            <div key={p.id} className="relative">
+              <ProductCard lang={lang} product={p} />
+              {/* View More — on the bottom-right corner of the last card
+                  (her screenshots): a small white button, just below the
+                  card's corner so it never covers the price pill. It opens
+                  the shop, where the whole section's products are listed. */}
+              <a
+                href={vercelShop}
+                className="absolute -bottom-8 right-0 z-10 inline-flex items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-3.5 py-2 text-xs font-semibold text-[#161a1d] shadow-md transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
+              >
+                {t.viewMore} <ChevronRight size={15} />
+              </a>
+            </div>
+          ) : (
+            <ProductCard key={p.id} lang={lang} product={p} />
+          ),
+        )}
       </div>
+      {/* A section with no thumbs (hero only) still gets its View More,
+          as a small button at the bottom-right. */}
+      {thumbs.length === 0 && (
+        <div className="mt-6 flex justify-end">
+          <a
+            href={vercelShop}
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-5 text-sm font-semibold text-[#161a1d] shadow-sm transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
+          >
+            {t.viewMore} <ChevronRight size={18} />
+          </a>
+        </div>
+      )}
     </section>
   );
 }
 
-/* Jaber's Figma card system, kept minimal: clean square thumbnail,
-   name + price only, whole card is a link. Premium touches: soft
-   shadow on hover, slightly deeper lift, a touch more image zoom.
-   NEW badge on the newest products; when a product really has a
-   discountPrice, the card shows the sale price + strikethrough old
-   price + % OFF — no discount is ever invented. */
-function ProductCard({ t, lang, product }: { t: Record<string, string>; lang: Lang; product: Product }) {
+/* Small square thumb (Jaber, from her screenshots): a clean square photo,
+   whole card is a link, NO name and NO badges on the card — only the price
+   pill, half on the photo and half just below its bottom edge (FabriLife
+   style). The photo is never cropped (object-contain); the name lives on
+   the product page. When a product really has a discountPrice, the pill
+   shows the sale price + strikethrough old price — no discount invented. */
+function ProductCard({ lang, product }: { lang: Lang; product: Product }) {
   const onSale = product.discountPrice != null && product.discountPrice < product.price;
-  const offPct = onSale ? Math.round((1 - product.discountPrice! / product.price) * 100) : 0;
   return (
     <a
       href={vercelProduct(product.slug)}
-      className="group block transition-transform duration-200 hover:-translate-y-1"
+      className="group block pb-4 transition-transform duration-200 hover:-translate-y-1"
     >
-      <div className="relative overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)]">
-        <img
-          src={product.image}
-          alt={lang === 'bn' ? product.nameBn : product.name}
-          loading="lazy"
-          decoding="async"
-          className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover:scale-[1.04] dark:bg-[#26292e]"
-        />
-        {product.badge === 'new' && (
-          <span className="absolute left-2 top-2 rounded-full bg-[#0b2a4a] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
-            {t.newBadge}
-          </span>
-        )}
-        {onSale && (
-          <span className="absolute left-2 top-2 rounded-full bg-[#ea580c] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
-            -{offPct}%
-          </span>
-        )}
-      </div>
-      <div className="mt-3 flex flex-col gap-1">
-        <h3 className="truncate text-sm font-medium text-[#161a1d] transition-colors group-hover:text-[#056dc4] dark:text-[#f0f2ed] dark:group-hover:text-[#0c96fe]">
-          {lang === 'bn' ? product.nameBn : product.name}
-        </h3>
-        <div className="flex flex-wrap items-baseline gap-2 text-sm tabular-nums">
+      <div className="relative">
+        <div className="relative aspect-square overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)]">
+          <img
+            src={product.image}
+            alt={lang === 'bn' ? product.nameBn : product.name}
+            loading="lazy"
+            decoding="async"
+            className="aspect-square w-full bg-[#f4f5f2] object-contain transition-transform duration-300 group-hover:scale-[1.04] dark:bg-[#26292e]"
+          />
+        </div>
+        {/* Price pill — centred, straddling the photo's bottom edge. */}
+        <span className="absolute bottom-0 left-1/2 flex translate-y-1/2 -translate-x-1/2 items-baseline gap-1.5 whitespace-nowrap rounded-md bg-white px-3 py-1.5 text-sm font-bold tabular-nums text-[#161a1d] shadow-[0_2px_10px_rgba(0,0,0,0.18)] dark:bg-[#26292e] dark:text-[#f0f2ed]">
           {onSale ? (
             <>
-              <span className="font-mono font-semibold text-[#161a1d] dark:text-[#f0f2ed]">
-                {formatTaka(product.discountPrice!)}
-              </span>
-              <span className="font-mono text-[#9aa0a6] line-through">{formatTaka(product.price)}</span>
-              <span className="text-xs font-bold text-[#ea580c] dark:text-[#f97316]">-{offPct}%</span>
+              <span className="font-mono">{formatTaka(product.discountPrice!)}</span>
+              <span className="font-mono font-normal text-[#9aa0a6] line-through">{formatTaka(product.price)}</span>
             </>
           ) : (
-            <span className="font-mono text-[#3d444a] dark:text-[#c9cdc4]">{formatTaka(product.price)}</span>
+            <span className="font-mono">{formatTaka(product.price)}</span>
           )}
-        </div>
+        </span>
       </div>
     </a>
   );
