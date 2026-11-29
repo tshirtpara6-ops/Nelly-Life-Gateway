@@ -1059,7 +1059,10 @@ function ProductCard({ lang, product }: { lang: Lang; product: Product }) {
    Adapted for Neyli Life, keeping only REAL things:
    - v6.3: the subscribe form is now REAL — it posts to the Render
      /api/subscribe endpoint (subscribers table in the admin DB); the
-     policy/track links point at the real Render routes.
+     policy/track links point at the SHOP on Vercel (#/track-order,
+     #/policy/<slug>) — the old Render links 302'd to /secure-admin
+     (Render is admin-only), so every footer link landed on staff
+     sign-in (fixed 2026-11-29).
    - SKIP the app-download badges (no Neyli app), the WhatsApp social link
      (no WhatsApp anywhere on the gateway), and dead policy links.
    - KEEP her dark 4-column layout, round social icons, payment chips,
@@ -1347,23 +1350,26 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
 
           {/* Col 4: help — real links only. No app badges (Neyli has no app,
               that would be fake). The "✓ 100% Secure Payment" line lives
-              here, as in her project's 4th column. */}
+              here, as in her project's 4th column. Track order + policies
+              live on the SHOP (Vercel hash routes): the old Render links
+              302'd to /secure-admin (Render is admin-only), so every
+              footer link landed on staff sign-in. */}
           <div>
             <h3 className="text-base font-medium">{t.footerHelp}</h3>
             <nav className="mt-4 space-y-2.5">
-              <a href={`${RENDER_ORIGIN}/track-order`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={`${VERCEL_URL}#/track-order`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerTrackOrder}
               </a>
-              <a href={`${RENDER_ORIGIN}/policy/shipping`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={`${VERCEL_URL}#/policy/shipping`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerShippingPolicy}
               </a>
-              <a href={`${RENDER_ORIGIN}/policy/returns`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={`${VERCEL_URL}#/policy/returns`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerReturnsPolicy}
               </a>
-              <a href={`${RENDER_ORIGIN}/policy/privacy`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={`${VERCEL_URL}#/policy/privacy`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerPrivacyPolicy}
               </a>
-              <a href={`${RENDER_ORIGIN}/policy/contact`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={`${VERCEL_URL}#/policy/contact`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerContactUs}
               </a>
             </nav>
