@@ -34,6 +34,18 @@ export interface Product {
      no section at all. The section title for the three known groups comes
      from i18n; any other group uses the product's own category name. */
   group: string;
+  /* Audience taxonomy (Jaber, 2026-11-29): which top-level nav audience
+     this product belongs to — 'men' | 'women' | 'teens' | 'teens-boys' |
+     'teens-girls' | 'kids' | 'kids-boys' | 'kids-girls'. Leave unset (no
+     audience) for products that are not audience-specific. The top nav
+     shows Men / Women / Teens / Kids ONLY for audiences that have at
+     least one product; an audience with no products shows NOTHING —
+     no nav item, no hover menu, no home section. Teens is always
+     separate from Kids, never nested inside it. To make a new audience
+     appear (e.g. Kids), give its first product an audience here (in the
+     admin this will come from the product data once admin products feed
+     the site) — no products are invented for these audiences. */
+  audience?: '' | 'men' | 'women' | 'teens' | 'teens-boys' | 'teens-girls' | 'kids' | 'kids-boys' | 'kids-girls';
   fabric: string;
   fabricBn: string;
   detail: string;
@@ -160,6 +172,37 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const CATEGORIES = [...new Set(PRODUCTS.map((p) => p.category))];
+
+/* Audience nav derivation — the top-level nav (Men / Women / Teens /
+   Kids) is built from the product data, never hardcoded. A top-level
+   audience appears only when at least one product carries it (or one of
+   its sub-audiences, e.g. 'kids-boys' makes Kids appear). Order is fixed:
+   Men, Women, Teens, Kids — Teens separate from Kids. */
+export type TopAudience = 'men' | 'women' | 'teens' | 'kids';
+export function presentAudiences(products: Product[]): TopAudience[] {
+  const has = (pred: (p: Product) => boolean) => products.some(pred);
+  const out: TopAudience[] = [];
+  if (has((p) => p.audience === 'men')) out.push('men');
+  if (has((p) => p.audience === 'women')) out.push('women');
+  if (has((p) => p.audience === 'teens' || p.audience === 'teens-boys' || p.audience === 'teens-girls'))
+    out.push('teens');
+  if (has((p) => p.audience === 'kids' || p.audience === 'kids-boys' || p.audience === 'kids-girls'))
+    out.push('kids');
+  return out;
+}
+
+/** Products of one top-level audience (including its sub-audiences). */
+export function productsOfAudience(products: Product[], audience: TopAudience): Product[] {
+  if (audience === 'teens')
+    return products.filter(
+      (p) => p.audience === 'teens' || p.audience === 'teens-boys' || p.audience === 'teens-girls',
+    );
+  if (audience === 'kids')
+    return products.filter(
+      (p) => p.audience === 'kids' || p.audience === 'kids-boys' || p.audience === 'kids-girls',
+    );
+  return products.filter((p) => p.audience === audience);
+}
 
 export function formatTaka(n: number): string {
   return '৳' + n.toLocaleString('en-IN');
