@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nelly Life gateway sitemap. The gateway is a single landing page;
+     it links out to the shop (nelly-life-six.vercel.app), whose own
+     sitemap lives on that origin. Only same-origin URLs belong here. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://nelly-life-gateway.pages.dev/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
