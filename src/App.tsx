@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import { STRINGS, type Lang } from './i18n';
 import { useTheme } from './useTheme';
-import { useSiteSettings, VERCEL_URL, type SiteSettings } from './siteSettings';
-import { FACEBOOK_URL, FREE_DELIVERY_MIN, formatTaka, PRODUCTS, type Product } from './data/products';
+import { useSiteSettings, RENDER_ORIGIN, VERCEL_URL, type SiteSettings } from './siteSettings';
+import { FREE_DELIVERY_MIN, formatTaka, PRODUCTS, type Product } from './data/products';
 
 /* ---------------------------------------------------------------------------
    Neyli Life — LIGHT GATEWAY (Cloudflare)
@@ -36,7 +36,11 @@ import { FACEBOOK_URL, FREE_DELIVERY_MIN, formatTaka, PRODUCTS, type Product } f
 --------------------------------------------------------------------------- */
 
 const WORDMARK = './assets/aistudio/nylilifebg_for_light_b_7d91a838.svg';
-const INSTAGRAM_URL = 'https://www.instagram.com/neyliilife';
+// Footer wordmark variant (v6.3): same artwork, but the dark-blue parts
+// (.st1 #023386 — "Neyli Life" text + icon's first part) are WHITE and the
+// orange-red accent (.st0 #f6571a — icon's second part + a few letters) is
+// unchanged, so it reads on the dark footer with NO chip and NO filter.
+const WORDMARK_DARK = './assets/aistudio/nylilife_for_dark_footer.svg';
 
 const vercelShop = `${VERCEL_URL}#/shop`;
 const vercelProduct = (slug: string) => `${VERCEL_URL}#/product/${slug}`;
@@ -80,7 +84,7 @@ export default function App() {
       <main className="flex-1">
         <Hero t={t} lang={lang} site={site} />
         <TrustStrip t={t} lang={lang} />
-        <Featured t={t} lang={lang} />
+        <HomeSections t={t} lang={lang} />
       </main>
       <Footer t={t} lang={lang} site={site} />
     </div>
@@ -125,6 +129,10 @@ function Header({
   const [mobileCat, setMobileCat] = useState(false);
   const closeTimer = useRef<number | null>(null);
   const closedByClickAt = useRef(0);
+  // v6.3: when the menu was last opened by HOVER (mouseenter). A click
+  // that lands <400ms after a hover-open is the same gesture, not a
+  // deliberate close — see toggleMenu.
+  const openedAt = useRef(0);
   const headerRef = useRef<HTMLElement | null>(null);
 
   const cancelClose = () => {
@@ -139,9 +147,22 @@ function Header({
   };
   const openMenu = () => {
     cancelClose();
+    // Record the hover-open time: the click that follows a mouseenter
+    // arrives within ~400ms and must not toggle the menu straight back
+    // closed (v6.1's failure). Keyboard opening never calls openMenu —
+    // Enter/Space fire the button's click → toggleMenu — so this stamp
+    // is always from a real hover and never blocks the keyboard.
+    openedAt.current = Date.now();
     setMegaOpen(true);
   };
   const toggleMenu = () => {
+    // v6.3 REAL click fix: moving the mouse to the Shop button fires
+    // mouseenter first, which opens the menu by hover; the click that
+    // follows would then toggle it closed again, so click-to-open looked
+    // like nothing happened. Ignore a click that lands <400ms after a
+    // hover-open (the menu simply stays open); a later deliberate click
+    // still toggles it closed as before.
+    if (megaOpen && Date.now() - openedAt.current < 400) return;
     if (megaOpen) {
       // Remember the click-close so the pointer movement caused by the
       // click itself does not instantly reopen the panel.
@@ -213,19 +234,24 @@ function Header({
       className="sticky top-0 z-40 border-b border-[#dfe3e8] bg-[#ffffff]/95 backdrop-blur-md dark:border-[#2e3237] dark:bg-[#1d1f24]/95"
     >
       <div className="mx-auto flex h-14 max-w-[1060px] items-center justify-between gap-2 px-4 sm:gap-8 sm:px-6">
-        {/* Brand SVG wordmark (light asset), exactly as the original Navbar.
-            The wordmark is dark royal blue on transparent, so in dark mode
-            it sits on a small light chip — the logo itself never changes. */}
+        {/* Brand SVG wordmark. Light mode: the ORIGINAL wordmark (dark royal
+            blue + orange-red), exactly as the original Navbar. Dark mode:
+            the SAME white-variant logo as the footer (blue parts white,
+            orange-red #f6571a kept) — NO background chip anywhere; the logo
+            always sits directly on its surface.
+            href="/" — the logo NEVER leaves the Gateway (2026-11-29 ~15:46:
+            it used to point at Vercel, so a click silently moved Jaber to
+            the Vercel shop, which has no new footer). */}
         <a
-          href={VERCEL_URL}
-          className="inline-flex shrink-0 items-center whitespace-nowrap dark:rounded-md dark:bg-[#f4f5f2] dark:px-2 dark:py-1"
+          href="/"
+          className="inline-flex shrink-0 items-center whitespace-nowrap"
           aria-label="Neyli Life"
         >
-          <img src={WORDMARK} alt="Neyli Life" className="h-[18px] w-auto sm:h-7" />
+          <img src={dark ? WORDMARK_DARK : WORDMARK} alt="Neyli Life" className="h-[18px] w-auto sm:h-7" />
         </a>
 
         <nav className="hidden items-center gap-2 text-sm font-medium text-[#4a5159] dark:text-[#c9cdc4] md:flex" aria-label="Main">
-          <a href={VERCEL_URL} className={pillLink}>
+          <a href="/" className={pillLink}>
             {t.home}
           </a>
           {/* Shop — hover AND click open the mega menu; click
@@ -393,7 +419,7 @@ function Header({
         <div className="border-t border-[#dfe3e8] bg-[#ffffff] px-4 py-3 dark:border-[#2e3237] dark:bg-[#1d1f24] md:hidden">
           <nav className="flex flex-col gap-1">
             <a
-              href={VERCEL_URL}
+              href="/"
               onClick={() => setMobileNav(false)}
               className="flex h-11 items-center rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
             >
@@ -583,30 +609,170 @@ function TrustStrip({ t, lang }: { t: Record<string, string>; lang: Lang }) {
   );
 }
 
-/* ---------------- Featured — original ProductCard style ---------------- */
+/* ---------------- Home sections — DATA-DRIVEN, not hardcoded ----------------
+   v6.3: the section list is built by grouping PRODUCTS itself — there is no
+   fixed list of five blocks. Order: New Arrivals first, Featured second,
+   then one section per product group in fixed order Topwear, Bottomwear,
+   Traditional, then any group not in that list (a future Women/Kids) in
+   the order it first appears in the data. A group with zero products
+   renders NOTHING — no heading, no empty space. Add a product of a new
+   group and its section appears automatically; remove the last product of
+   a group and its section disappears. No fallback products filling empty
+   sections (her old project's fillSectionProducts — deliberately NOT
+   copied). Each section: a big hero card (the section's first product
+   photo, alternating left/right down the page, like her HomePage.tsx)
+   + the remaining product cards + "আরও দেখুন" → Vercel shop. Every card
+   links to its Vercel product page. No cart/checkout/WhatsApp here.
+   NOTE: the product list is still the built-in static list in this build
+   — the live link (admin products → gateway) is a planned next phase. */
 
-function Featured({ t, lang }: { t: Record<string, string>; lang: Lang }) {
+const GROUP_ORDER = ['topwear', 'bottomwear', 'traditional'];
+
+interface HomeSection {
+  key: string;
+  eyebrow: string;
+  title: string;
+  sub?: string;
+  products: Product[];
+}
+
+function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[] {
+  const sections: HomeSection[] = [];
+
+  // 1) New Arrivals — the NEW-badge products (admin "নতুন আগমন" flag later).
+  const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
+  if (newArrivals.length > 0) {
+    sections.push({ key: 'new', eyebrow: 'NEW', title: t.megaNewArrivals, products: newArrivals });
+  }
+
+  // 2) Featured — the products flagged featured (admin Featured checkbox).
+  const featured = PRODUCTS.filter((p) => p.featured);
+  if (featured.length > 0) {
+    sections.push({
+      key: 'featured',
+      eyebrow: t.only5,
+      title: t.featured,
+      sub: t.featuredSub,
+      products: featured,
+    });
+  }
+
+  // 3) One section per product group, in GROUP_ORDER, then any new group
+  // in the order it first appears in the data. Zero products → no section.
+  const byGroup = new Map<string, Product[]>();
+  for (const p of PRODUCTS) {
+    const list = byGroup.get(p.group) ?? [];
+    list.push(p);
+    byGroup.set(p.group, list);
+  }
+  const orderedGroups = [
+    ...GROUP_ORDER.filter((g) => byGroup.has(g)),
+    ...[...byGroup.keys()].filter((g) => !GROUP_ORDER.includes(g)),
+  ];
+  for (const g of orderedGroups) {
+    const ps = byGroup.get(g)!;
+    const first = ps[0];
+    sections.push({
+      key: `group-${g}`,
+      eyebrow:
+        g === 'topwear'
+          ? 'TOPWEAR'
+          : g === 'bottomwear'
+            ? 'BOTTOMWEAR'
+            : g === 'traditional'
+              ? 'TRADITIONAL'
+              : (lang === 'bn' ? first.categoryBn : first.category).toUpperCase(),
+      title:
+        g === 'topwear'
+          ? t.megaTopwear
+          : g === 'bottomwear'
+            ? t.megaBottomwear
+            : g === 'traditional'
+              ? t.megaTraditional
+              : lang === 'bn'
+                ? first.categoryBn
+                : first.category,
+      products: ps,
+    });
+  }
+  return sections;
+}
+
+function HomeSections({ t, lang }: { t: Record<string, string>; lang: Lang }) {
+  const sections = buildHomeSections(t, lang);
+  return (
+    <>
+      {sections.map((section, i) => (
+        <HomeSectionBlock key={section.key} section={section} heroRight={i % 2 === 1} t={t} lang={lang} />
+      ))}
+    </>
+  );
+}
+
+function HomeSectionBlock({
+  section,
+  heroRight,
+  t,
+  lang,
+}: {
+  section: HomeSection;
+  heroRight: boolean;
+  t: Record<string, string>;
+  lang: Lang;
+}) {
+  // Hero card = the section's first product; the cards show the rest, so
+  // no product is shown twice. A 1-product section is just its hero.
+  const [hero, ...rest] = section.products;
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-6 sm:px-6 md:py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ea580c] dark:text-[#f97316]">{t.only5}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ea580c] dark:text-[#f97316]">
+            {section.eyebrow}
+          </p>
           <h2 className="mt-2 font-display text-3xl font-medium text-[#161a1d] dark:text-[#f0f2ed] sm:text-4xl">
-            {t.featured}
+            {section.title}
           </h2>
-          <p className="mt-2 text-sm text-[#636b73] dark:text-[#9aa0a6]">{t.featuredSub}</p>
+          {section.sub && <p className="mt-2 text-sm text-[#636b73] dark:text-[#9aa0a6]">{section.sub}</p>}
         </div>
         <a
           href={vercelShop}
           className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#056dc4] dark:text-[#0c96fe]"
         >
-          {t.viewAll5} <ChevronRight size={18} />
+          {t.viewMore} <ChevronRight size={18} />
         </a>
       </div>
-      {/* Small featured row: 3 products, exactly like the original cards.
-          Each card opens its product page on Vercel. */}
       <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3">
-        {PRODUCTS.slice(0, 3).map((p) => (
+        {/* Big hero card: first product's photo, name + price overlaid at
+            the bottom (her HomeLayoutHeroCard pattern). Spans 2 rows; on
+            odd sections it sits on the right (col-start-2), otherwise left. */}
+        <a
+          href={vercelProduct(hero.slug)}
+          className={`group relative col-span-2 block overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)] ${
+            heroRight ? 'lg:col-start-2 lg:row-span-2 lg:row-start-1' : 'lg:row-span-2'
+          }`}
+        >
+          <img
+            src={hero.image}
+            alt={lang === 'bn' ? hero.nameBn : hero.name}
+            loading="lazy"
+            decoding="async"
+            className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.04] lg:aspect-auto lg:h-full"
+          />
+          {hero.badge === 'new' && (
+            <span className="absolute left-2 top-2 rounded-full bg-[#0b2a4a] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
+              {t.newBadge}
+            </span>
+          )}
+          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-4 pb-4 pt-12 text-white">
+            <span className="block text-[11px] font-bold uppercase tracking-[0.2em]">{section.eyebrow}</span>
+            <span className="mt-1 block font-display text-2xl font-medium leading-tight">
+              {lang === 'bn' ? hero.nameBn : hero.name}
+            </span>
+            <span className="mt-1 block font-mono text-sm tabular-nums">{formatTaka(hero.price)}</span>
+          </span>
+        </a>
+        {rest.map((p) => (
           <ProductCard key={p.id} t={t} lang={lang} product={p} />
         ))}
       </div>
@@ -675,58 +841,151 @@ function ProductCard({ t, lang, product }: { t: Record<string, string>; lang: La
    service, (3) follow-us round icons + payment methods, (4) app download
    badges — plus a bottom bar (© + sitemap/accessibility/language).
    Adapted for Neyli Life, keeping only REAL things:
-   - SKIP the newsletter subscribe (it only showed a fake alert, no backend),
-     the app-download badges (no Neyli app), the WhatsApp social link
+   - v6.3: the subscribe form is now REAL — it posts to the Render
+     /api/subscribe endpoint (subscribers table in the admin DB); the
+     policy/track links point at the real Render routes.
+   - SKIP the app-download badges (no Neyli app), the WhatsApp social link
      (no WhatsApp anywhere on the gateway), and dead policy links.
    - KEEP her dark 4-column layout, round social icons, payment chips,
-     bottom copyright bar. Column 4 becomes New Arrivals (real products).
+     bottom copyright bar. Column 4 is Help (track order, contact, and
+     her "✓ 100% Secure Payment" line, which lived in her 4th column).
+   - v6.3, 2026-11-29 ~15:40 Dhaka: Jaber asked to REMOVE the New Arrivals
+     column from the FOOTER ("ফুটারের অংশে নিউ আরাইভালটা রাখার দরকার নাই").
+     Footer column only — the New Arrivals SECTION on the home page STAYS.
+   - v6.3, 2026-11-29 ~15:43 Dhaka (FINAL): footer background is deep
+     bluish navy #1e3a5f in BOTH modes — the old #161a1d vanished into the
+     dark-mode page; #1e3a5f stays a separate band from stone #f4f5f2
+     (light) and #161a1d (dark). Footer text stays light.
    - Real Neyli contact from Settings; all links go to real pages. */
 function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: SiteSettings }) {
-  const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
+  // Newsletter subscribe — posts to the REAL Render endpoint
+  // (POST /api/subscribe, subscribers table in the admin DB).
+  // 10s timeout; inline success/error text — NEVER alert().
+  // The wake-up tap in siteSettings.ts already warms Render on page load.
+  const [subEmail, setSubEmail] = useState('');
+  const [subState, setSubState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (subState === 'busy') return;
+    const email = subEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setSubState('error');
+      return;
+    }
+    setSubState('busy');
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 10000);
+    try {
+      const res = await fetch(`${RENDER_ORIGIN}/api/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, source: 'gateway-footer' }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error('subscribe_failed');
+      setSubState('done');
+      setSubEmail('');
+    } catch {
+      setSubState('error');
+    } finally {
+      window.clearTimeout(timer);
+    }
+  };
   return (
-    <footer id="contact" className="bg-[#161a1d] text-[#f0f2ed]">
-      <div className="mx-auto max-w-[1060px] px-4 py-12 sm:px-6 md:py-16">
+    <footer id="contact" className="bg-[#1e3a5f] text-[#f0f2ed]">
+      <div className="mx-auto max-w-[1060px] px-4 pb-6 pt-12 sm:px-6 md:pb-8 md:pt-16">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {/* Col 1: logo + tagline + quick links */}
           <div>
-            <a href={VERCEL_URL} className="inline-block rounded-md bg-[#f4f5f2] px-2 py-1" aria-label="Neyli Life">
-              <img src={WORDMARK} alt="Neyli Life" className="h-7 w-auto" />
+            {/* Footer logo: NO background chip and NO filter — the footer
+                wordmark file already has the blue parts in white and the
+                orange-red accent (#f6571a) kept, so it sits directly on the
+                deep-navy footer and reads cleanly. The SAME white variant
+                is used in the header when dark mode is on; no chip anywhere.
+                href="/" — the logo never leaves the Gateway (see header). */}
+            <a href="/" className="inline-block" aria-label="Neyli Life">
+              <img src={WORDMARK_DARK} alt="Neyli Life" className="h-7 w-auto" />
             </a>
             <p className="mt-4 text-sm leading-relaxed text-[#f0f2ed]/70">
               {lang === 'bn' ? site.brandTaglineBn : site.brandTagline}
             </p>
+            {/* Real links only: shop on Vercel; track + policies on Render. */}
             <nav className="mt-5 space-y-2.5">
               <a href={vercelShop} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.shop}
               </a>
-              <a href={VERCEL_URL} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
-                {t.viewCollection}
+              <a href={`${RENDER_ORIGIN}/track-order`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerTrackOrder}
               </a>
-              <a href="#contact" className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={`${RENDER_ORIGIN}/policy/shipping`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerShippingPolicy}
+              </a>
+              <a href={`${RENDER_ORIGIN}/policy/returns`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerReturnsPolicy}
+              </a>
+              <a href={`${RENDER_ORIGIN}/policy/privacy`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerPrivacyPolicy}
+              </a>
+              <a href={`${RENDER_ORIGIN}/policy/contact`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.contact}
               </a>
             </nav>
           </div>
 
-          {/* Col 2: customer service — real phone, email, address */}
+          {/* Col 2: subscribe (real backend) + customer service */}
           <div>
-            <h3 className="text-base font-medium">{t.footerService}</h3>
-            <div className="mt-4 space-y-2.5 text-sm">
-              <a
-                href={`tel:${site.contactPhone.replace(/\s+/g, '')}`}
-                className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
-              >
-                <Phone className="h-4 w-4" />
-                <span className="font-mono tabular-nums">{site.contactPhone}</span>
-              </a>
-              <a
-                href={`mailto:${site.contactEmail}`}
-                className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
-              >
-                <Mail className="h-4 w-4" />
-                <span>{site.contactEmail}</span>
-              </a>
-              <p className="text-xs leading-relaxed text-[#f0f2ed]/70">{site.shopAddress}</p>
+            <h3 className="text-base font-medium">{t.footerDiscountTitle}</h3>
+            <p className="mt-2 text-sm text-[#f0f2ed]/70">{t.footerDiscountSub}</p>
+            <form onSubmit={handleSubscribe} className="mt-4">
+              <div className="flex flex-col gap-2">
+                <input
+                  type="email"
+                  value={subEmail}
+                  onChange={(e) => {
+                    setSubEmail(e.target.value);
+                    if (subState !== 'idle') setSubState('idle');
+                  }}
+                  placeholder={t.footerSubscribePlaceholder}
+                  aria-label={t.footerSubscribePlaceholder}
+                  disabled={subState === 'busy'}
+                  className="min-w-0 flex-1 rounded-md border border-white/20 bg-transparent px-4 py-2.5 text-sm text-[#f0f2ed] placeholder:text-[#f0f2ed]/50 focus:border-[#f97316] focus:outline-none disabled:opacity-60"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={subState === 'busy'}
+                  className="shrink-0 cursor-pointer rounded-md bg-[#ea580c] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#f97316] disabled:opacity-60"
+                >
+                  {subState === 'busy' ? t.footerSubscribing : t.footerSubscribe}
+                </button>
+              </div>
+              {subState === 'done' && (
+                <p className="mt-2 text-xs font-semibold text-[#4ade80]">{t.footerSubscribeSuccess}</p>
+              )}
+              {subState === 'error' && (
+                <p className="mt-2 text-xs font-semibold text-[#f87171]">{t.footerSubscribeError}</p>
+              )}
+            </form>
+
+            <div className="mt-6 space-y-3 border-t border-white/10 pt-6">
+              <h4 className="text-sm font-medium">{t.footerService}</h4>
+              <div className="space-y-2.5 text-sm">
+                <a
+                  href={`tel:${site.contactPhone.replace(/\s+/g, '')}`}
+                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+                >
+                  <Phone className="h-4 w-4" />
+                  <span className="font-mono tabular-nums">{site.contactPhone}</span>
+                </a>
+                <a
+                  href={`mailto:${site.contactEmail}`}
+                  className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+                >
+                  <Mail className="h-4 w-4" />
+                  <span>{site.contactEmail}</span>
+                </a>
+                <p className="text-xs leading-relaxed text-[#f0f2ed]/70">{site.shopAddress}</p>
+              </div>
             </div>
             <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-[#f0f2ed]/60">
               {t.trustDelivery} ·{' '}
@@ -739,9 +998,12 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
           {/* Col 3: follow us — round icons — + payment methods */}
           <div>
             <h3 className="text-base font-medium">{t.footerFollow}</h3>
+            {/* Follow Us — Facebook, Instagram, TikTok. The URLs come from
+                admin Settings (siteSettings); the TikTok icon shows ONLY
+                when a real TikTok URL is set there — never a guessed handle. */}
             <div className="mt-4 flex gap-3">
               <a
-                href={FACEBOOK_URL}
+                href={site.facebookUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
@@ -750,7 +1012,7 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
                 <Facebook className="h-5 w-5 text-[#f0f2ed]/70" />
               </a>
               <a
-                href={INSTAGRAM_URL}
+                href={site.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -758,6 +1020,25 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
               >
                 <Instagram className="h-5 w-5 text-[#f0f2ed]/70" />
               </a>
+              {site.tiktokUrl && (
+                <a
+                  href={site.tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="TikTok"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+                >
+                  {/* TikTok brand mark (simple-icons path); lucide has no TikTok icon. */}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    className="h-5 w-5 text-[#f0f2ed]/70"
+                  >
+                    <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" />
+                  </svg>
+                </a>
+              )}
             </div>
             <p className="mt-4 text-sm leading-relaxed text-[#f0f2ed]/60">{t.footerFollowSub}</p>
             <div className="mt-6 border-t border-white/10 pt-5">
@@ -772,35 +1053,28 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
             </div>
           </div>
 
-          {/* Col 4: new arrivals — the 2 NEW products, real links */}
+          {/* Col 4: help — real links only. No app badges (Neyli has no app,
+              that would be fake). The "✓ 100% Secure Payment" line lives
+              here, as in her project's 4th column. */}
           <div>
-            <h3 className="text-base font-medium">{t.footerNew}</h3>
-            <div className="mt-4 space-y-3">
-              {newArrivals.map((p) => (
-                <a key={p.id} href={vercelProduct(p.slug)} className="group flex items-center gap-3">
-                  <img
-                    src={p.image}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="h-12 w-12 shrink-0 rounded object-cover"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm text-[#f0f2ed]/80 transition-colors group-hover:text-[#f97316]">
-                      {lang === 'bn' ? p.nameBn : p.name}
-                    </span>
-                    <span className="mt-0.5 block font-mono text-xs tabular-nums text-[#f0f2ed]/60">
-                      {formatTaka(p.price)}
-                    </span>
-                  </span>
-                </a>
-              ))}
-            </div>
+            <h3 className="text-base font-medium">{t.footerHelp}</h3>
+            <nav className="mt-4 space-y-2.5">
+              <a href={`${RENDER_ORIGIN}/track-order`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerTrackOrder}
+              </a>
+              <a href={`${RENDER_ORIGIN}/policy/contact`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.footerContactUs}
+              </a>
+            </nav>
+            <p className="mt-6 flex items-center gap-2 border-t border-white/10 pt-5 text-xs text-[#f0f2ed]/60">
+              <span className="font-bold text-[#f97316]">✓</span>
+              <span>{t.footerSecurePayment}</span>
+            </p>
           </div>
         </div>
 
-        {/* Bottom bar: copyright + language */}
-        <div className="mt-12 border-t border-white/10 pt-6">
+        {/* Bottom bar: copyright + language — tight, no big gap below (Jaber) */}
+        <div className="mt-8 border-t border-white/10 pt-4">
           <div className="flex flex-col items-center justify-between gap-3 md:flex-row">
             <p className="text-sm text-[#f0f2ed]/60">{t.footerRights}</p>
             <p className="text-xs text-[#f0f2ed]/60">
