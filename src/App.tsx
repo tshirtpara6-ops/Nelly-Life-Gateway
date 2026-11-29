@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Banknote,
+  ChevronDown,
   ChevronRight,
   Facebook,
   Instagram,
   Mail,
   Menu,
   Moon,
+  Package,
   Phone,
   ShieldCheck,
   Sun,
@@ -16,7 +18,7 @@ import {
 import { STRINGS, type Lang } from './i18n';
 import { useTheme } from './useTheme';
 import { useSiteSettings, VERCEL_URL, type SiteSettings } from './siteSettings';
-import { FACEBOOK_URL, formatTaka, PRODUCTS, type Product } from './data/products';
+import { FACEBOOK_URL, FREE_DELIVERY_MIN, formatTaka, PRODUCTS, type Product } from './data/products';
 
 /* ---------------------------------------------------------------------------
    Neyli Life — LIGHT GATEWAY (Cloudflare)
@@ -77,7 +79,7 @@ export default function App() {
       />
       <main className="flex-1">
         <Hero t={t} lang={lang} site={site} />
-        <TrustStrip t={t} />
+        <TrustStrip t={t} lang={lang} />
         <Featured t={t} lang={lang} />
       </main>
       <Footer t={t} lang={lang} site={site} />
@@ -104,14 +106,61 @@ function Header({
   dark: boolean;
   toggleTheme: () => void;
 }) {
-  // Every nav link opens Vercel; Contact scrolls to the footer on this page.
-  const navLinks = [
-    { label: t.home, href: VERCEL_URL, external: true },
-    { label: t.shop, href: vercelShop, external: true },
-    { label: t.contact, href: '#contact', external: false },
-  ];
+  // Hover mega menu (Jaber's Figma design, made more perfect after the
+  // 2026 best-practice research): hovering "Shop" opens a clean window
+  // below the header with the 5 categories as thumbnail tiles. Opens
+  // instantly on hover/focus; closes 150ms after the mouse leaves the
+  // nav + panel zone (Nielsen Norman hover-delay rule, so the panel
+  // never vanishes while the cursor travels down to it), on Escape,
+  // on outside click, or on tap of the Shop button (touch devices).
+  const [megaOpen, setMegaOpen] = useState(false);
+  const [mobileCat, setMobileCat] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  const cancelClose = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setMegaOpen(false), 150);
+  };
+  const openMenu = () => {
+    cancelClose();
+    setMegaOpen(true);
+  };
+  useEffect(() => {
+    if (!megaOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMegaOpen(false);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setMegaOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [megaOpen]);
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  const pillLink =
+    'shrink-0 whitespace-nowrap rounded-md border border-transparent px-3 py-1.5 transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]';
   return (
-    <header className="sticky top-0 z-40 border-b border-[#dfe3e8] bg-[#ffffff]/95 backdrop-blur-md dark:border-[#2e3237] dark:bg-[#1d1f24]/95">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-40 border-b border-[#dfe3e8] bg-[#ffffff]/95 backdrop-blur-md dark:border-[#2e3237] dark:bg-[#1d1f24]/95"
+    >
       <div className="mx-auto flex h-14 max-w-[1060px] items-center justify-between gap-2 px-4 sm:gap-8 sm:px-6">
         {/* Brand SVG wordmark (light asset), exactly as the original Navbar.
             The wordmark is dark royal blue on transparent, so in dark mode
@@ -124,16 +173,33 @@ function Header({
           <img src={WORDMARK} alt="Neyli Life" className="h-[18px] w-auto sm:h-7" />
         </a>
 
-        <nav className="hidden items-center gap-2 text-sm font-medium text-[#4a5159] dark:text-[#c9cdc4] md:flex">
-          {navLinks.map((item) => (
-            <a
-              key={item.label}
-              href={item.href}
-              className="shrink-0 whitespace-nowrap rounded-md border border-transparent px-3 py-1.5 transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+        <nav className="hidden items-center gap-2 text-sm font-medium text-[#4a5159] dark:text-[#c9cdc4] md:flex" aria-label="Main">
+          <a href={VERCEL_URL} className={pillLink}>
+            {t.home}
+          </a>
+          {/* Shop — hover (and focus) opens the mega menu; click toggles it
+              for touch/keyboard users. The panel itself lives below. */}
+          <div onMouseEnter={openMenu} onMouseLeave={scheduleClose}>
+            <button
+              type="button"
+              onClick={() => setMegaOpen((v) => !v)}
+              onFocus={openMenu}
+              aria-expanded={megaOpen}
+              aria-haspopup="true"
+              className={`inline-flex cursor-pointer items-center gap-1 ${pillLink} ${
+                megaOpen ? 'bg-[#eff2f5] text-[#161a1d] dark:bg-[#26292e] dark:text-[#f0f2ed]' : ''
+              }`}
             >
-              {item.label}
-            </a>
-          ))}
+              {t.shop}
+              <ChevronDown
+                size={14}
+                className={`transition-transform duration-200 ${megaOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+          </div>
+          <a href="#contact" className={pillLink}>
+            {t.contact}
+          </a>
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -192,19 +258,123 @@ function Header({
         </div>
       </div>
 
+      {/* Mega menu panel — Jaber's design: one clean window under the
+          header, 5 category tiles with the product photos as thumbnails
+          (same 5 images, no new files), each tile opening its product
+          page on Vercel; "View all" opens the Vercel shop. Minimal text,
+          Neyli colours, works in dark and light mode. */}
+      {megaOpen && (
+        <div
+          className="absolute inset-x-0 top-full hidden border-b border-[#dfe3e8] bg-white shadow-[0_24px_50px_rgba(11,42,74,0.12)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:shadow-[0_24px_50px_rgba(0,0,0,0.45)] md:block"
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClose}
+        >
+          <div className="mx-auto max-w-[1060px] px-4 py-5 sm:px-6">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
+                {t.shopByCategory}
+              </p>
+              <a
+                href={vercelShop}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#056dc4] dark:text-[#0c96fe]"
+              >
+                {t.viewAll5} <ChevronRight size={14} />
+              </a>
+            </div>
+            <div className="mt-4 grid grid-cols-5 gap-3 sm:gap-4">
+              {PRODUCTS.map((p) => (
+                <a key={p.id} href={vercelProduct(p.slug)} className="group/tile block min-w-0">
+                  <div className="relative overflow-hidden rounded-md border border-[#dfe3e8] bg-white transition-colors duration-200 group-hover/tile:border-[#0c63e5] dark:border-[#2e3237] dark:bg-[#26292e] dark:group-hover/tile:border-[#0c96fe]">
+                    <img
+                      src={p.image}
+                      alt={lang === 'bn' ? p.nameBn : p.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-square w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.04]"
+                    />
+                    {p.badge === 'new' && (
+                      <span className="absolute left-1.5 top-1.5 rounded-full bg-[#0b2a4a] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-white">
+                        {t.newBadge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-2 truncate text-xs font-semibold text-[#161a1d] transition-colors group-hover/tile:text-[#056dc4] dark:text-[#f0f2ed] dark:group-hover/tile:text-[#0c96fe]">
+                    {lang === 'bn' ? p.categoryBn : p.category}
+                  </p>
+                  <p className="mt-0.5 text-[11px] tabular-nums text-[#636b73] dark:text-[#9aa0a6]">
+                    {formatTaka(p.price)}
+                  </p>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {mobileNav && (
         <div className="border-t border-[#dfe3e8] bg-[#ffffff] px-4 py-3 dark:border-[#2e3237] dark:bg-[#1d1f24] md:hidden">
           <nav className="flex flex-col gap-1">
-            {navLinks.map((item) => (
-              <a
-                key={item.label}
-                href={item.href}
-                onClick={() => setMobileNav(false)}
-                className="flex h-11 items-center rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
-              >
-                {item.label}
-              </a>
-            ))}
+            <a
+              href={VERCEL_URL}
+              onClick={() => setMobileNav(false)}
+              className="flex h-11 items-center rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+            >
+              {t.home}
+            </a>
+            {/* Mobile: Shop works by tap — expands the same 5 categories
+                inline (accordion), each opening its product page on Vercel. */}
+            <button
+              type="button"
+              onClick={() => setMobileCat((v) => !v)}
+              aria-expanded={mobileCat}
+              className="flex h-11 cursor-pointer items-center justify-between rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+            >
+              <span>{t.shop}</span>
+              <ChevronDown
+                size={16}
+                className={`transition-transform duration-200 ${mobileCat ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {mobileCat && (
+              <div className="mb-1 ml-3 flex flex-col gap-1 border-l-2 border-[#dfe3e8] pl-3 dark:border-[#2e3237]">
+                {PRODUCTS.map((p) => (
+                  <a
+                    key={p.id}
+                    href={vercelProduct(p.slug)}
+                    onClick={() => setMobileNav(false)}
+                    className="flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+                  >
+                    <img
+                      src={p.image}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-10 w-10 shrink-0 rounded object-cover"
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {lang === 'bn' ? p.categoryBn : p.category}
+                    </span>
+                    <span className="text-xs tabular-nums text-[#636b73] dark:text-[#9aa0a6]">
+                      {formatTaka(p.price)}
+                    </span>
+                  </a>
+                ))}
+                <a
+                  href={vercelShop}
+                  onClick={() => setMobileNav(false)}
+                  className="inline-flex items-center gap-1 px-2 py-2 text-xs font-semibold text-[#056dc4] dark:text-[#0c96fe]"
+                >
+                  {t.viewAll5} <ChevronRight size={14} />
+                </a>
+              </div>
+            )}
+            <a
+              href="#contact"
+              onClick={() => setMobileNav(false)}
+              className="flex h-11 items-center rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
+            >
+              {t.contact}
+            </a>
           </nav>
         </div>
       )}
@@ -269,11 +439,21 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
 }
 
 /* Slim, quiet trust strip — one row, small icons, no cards. */
-function TrustStrip({ t }: { t: Record<string, string> }) {
+function TrustStrip({ t, lang }: { t: Record<string, string>; lang: Lang }) {
   const items = [
     { icon: Banknote, label: t.trustCod },
     { icon: Truck, label: t.trustDelivery },
     { icon: ShieldCheck, label: t.trustFabric },
+    // Free-delivery micro-line. The threshold comes from ONE constant,
+    // FREE_DELIVERY_MIN in data/products.ts — change it there and this
+    // line updates everywhere.
+    {
+      icon: Package,
+      label:
+        lang === 'bn'
+          ? `${formatTaka(FREE_DELIVERY_MIN)}-র উপরে ফ্রি ডেলিভারি`
+          : `Free delivery over ${formatTaka(FREE_DELIVERY_MIN)}`,
+    },
   ];
   return (
     <div className="border-b border-[#dfe3e8] bg-white dark:border-[#2e3237] dark:bg-[#1d1f24]">
@@ -313,37 +493,62 @@ function Featured({ t, lang }: { t: Record<string, string>; lang: Lang }) {
           Each card opens its product page on Vercel. */}
       <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3">
         {PRODUCTS.slice(0, 3).map((p) => (
-          <ProductCard key={p.id} lang={lang} product={p} />
+          <ProductCard key={p.id} t={t} lang={lang} product={p} />
         ))}
       </div>
     </section>
   );
 }
 
-/* Original ProductCard: white rounded-md border, square image, name +
-   price only, whole card is a link. Hover border in Jaber's royal blue
-   (the original used teal #03E6D5; Jaber ruled out teal). */
-function ProductCard({ lang, product }: { lang: Lang; product: Product }) {
+/* Jaber's Figma card system, kept minimal: clean square thumbnail,
+   name + price only, whole card is a link. Premium touches: soft
+   shadow on hover, slightly deeper lift, a touch more image zoom.
+   NEW badge on the newest products; when a product really has a
+   discountPrice, the card shows the sale price + strikethrough old
+   price + % OFF — no discount is ever invented. */
+function ProductCard({ t, lang, product }: { t: Record<string, string>; lang: Lang; product: Product }) {
+  const onSale = product.discountPrice != null && product.discountPrice < product.price;
+  const offPct = onSale ? Math.round((1 - product.discountPrice! / product.price) * 100) : 0;
   return (
     <a
       href={vercelProduct(product.slug)}
-      className="group block transition-transform duration-200 hover:-translate-y-0.5"
+      className="group block transition-transform duration-200 hover:-translate-y-1"
     >
-      <div className="overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] transition-colors duration-200 group-hover:border-[#0c63e5] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe]">
+      <div className="relative overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)]">
         <img
           src={product.image}
           alt={lang === 'bn' ? product.nameBn : product.name}
           loading="lazy"
           decoding="async"
-          className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
         />
+        {product.badge === 'new' && (
+          <span className="absolute left-2 top-2 rounded-full bg-[#0b2a4a] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
+            {t.newBadge}
+          </span>
+        )}
+        {onSale && (
+          <span className="absolute left-2 top-2 rounded-full bg-[#ea580c] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
+            -{offPct}%
+          </span>
+        )}
       </div>
       <div className="mt-3 flex flex-col gap-1">
         <h3 className="truncate text-sm font-medium text-[#161a1d] transition-colors group-hover:text-[#056dc4] dark:text-[#f0f2ed] dark:group-hover:text-[#0c96fe]">
           {lang === 'bn' ? product.nameBn : product.name}
         </h3>
-        <div className="flex items-baseline gap-2 text-sm tabular-nums">
-          <span className="font-mono text-[#3d444a] dark:text-[#c9cdc4]">{formatTaka(product.price)}</span>
+        <div className="flex flex-wrap items-baseline gap-2 text-sm tabular-nums">
+          {onSale ? (
+            <>
+              <span className="font-mono font-semibold text-[#161a1d] dark:text-[#f0f2ed]">
+                {formatTaka(product.discountPrice!)}
+              </span>
+              <span className="font-mono text-[#9aa0a6] line-through">{formatTaka(product.price)}</span>
+              <span className="text-xs font-bold text-[#ea580c] dark:text-[#f97316]">-{offPct}%</span>
+            </>
+          ) : (
+            <span className="font-mono text-[#3d444a] dark:text-[#c9cdc4]">{formatTaka(product.price)}</span>
+          )}
         </div>
       </div>
     </a>
@@ -410,9 +615,18 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
             </a>
           </div>
 
-          {/* Payment + main-site link */}
+          {/* Payment — text chips only, no logos, no links. */}
           <div className="text-xs text-[#3d444a] dark:text-[#c9cdc4] lg:text-right">
-            <p className="text-[11px] tabular-nums">{t.cod}</p>
+            <div className="flex flex-wrap gap-1.5 lg:justify-end">
+              {['COD', 'bKash', 'Nagad'].map((m) => (
+                <span
+                  key={m}
+                  className="rounded-full border border-[#dfe3e8] bg-[#f8f9f6] px-2.5 py-1 text-[11px] font-semibold text-[#3d444a] dark:border-[#2e3237] dark:bg-[#26292e] dark:text-[#c9cdc4]"
+                >
+                  {m}
+                </span>
+              ))}
+            </div>
             <p className="mt-2">
               <a href={vercelShop} className="font-semibold text-[#056dc4] hover:underline dark:text-[#0c96fe]">
                 {t.mainSite} →
