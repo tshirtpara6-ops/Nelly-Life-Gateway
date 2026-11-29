@@ -1,0 +1,24 @@
+{
+  "fetchedAt": "2026-11-29T15:11:39.855Z",
+  "records": {
+    "COLLECTION:home": {
+      "entityType": "COLLECTION",
+      "entityKey": "home",
+      "hasCustomSeo": false,
+      "metaTitle": "Neyli Life — Refined Everyday Wardrobe",
+      "metaDescription": "Discover Neyli Life — heavyweight Supima cotton tees, European linen overshirts, and tailored wardrobe essentials crafted for everyday refinement.",
+      "keywords": "Neyli Life, contemporary fashion, minimalist essentials, Bangladesh clothing",
+      "robots": "index, follow",
+      "canonicalUrl": "/",
+      "ogTitle": "Neyli Life — Refined Everyday Wardrobe",
+      "ogDescription": "Discover Neyli Life — heavyweight Supima cotton tees, European linen overshirts, and tailored wardrobe essentials crafted for everyday refinement.",
+      "ogImage": "/src/assets/images/tee_charcoal_front_1794730823613.jpg",
+      "ogType": "website",
+      "twitterCard": "summary_large_image"
+    }
+  },
+  "socialLinks": [
+    "https://www.facebook.com/neylilife",
+    "https://www.instagram.com/neyliilife"
+  ]
+}
