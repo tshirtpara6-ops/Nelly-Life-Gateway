@@ -1,0 +1,135 @@
+import cottonTeeWhite from '../assets/images/cotton_tee_white.jpg';
+import linenShirtSky from '../assets/images/linen_shirt_sky.jpg';
+import poloNavy from '../assets/images/polo_navy.jpg';
+import chinosKhaki from '../assets/images/chinos_khaki.jpg';
+import panjabiCream from '../assets/images/panjabi_cream.jpg';
+
+export interface ProductColor {
+  name: string;
+  nameBn: string;
+  image: string;
+}
+
+export interface Product {
+  id: number;
+  slug: string;
+  name: string;
+  nameBn: string;
+  category: string;
+  categoryBn: string;
+  price: number;
+  fabric: string;
+  fabricBn: string;
+  detail: string;
+  detailBn: string;
+  image: string;
+  gallery: string[];
+  colors: ProductColor[];
+  sizes: string[];
+}
+
+export const FACEBOOK_URL = 'https://www.facebook.com/neylilife';
+
+export const PRODUCTS: Product[] = [
+  {
+    id: 1,
+    slug: 'premium-combed-cotton-tee',
+    name: 'Premium Combed Cotton Tee',
+    nameBn: 'প্রিমিয়াম কম্বড কটন টি',
+    category: 'Essential Tee',
+    categoryBn: 'এসেনশিয়াল টি',
+    price: 1250,
+    fabric: '100% Combed Cotton · 180 GSM',
+    fabricBn: '১০০% কম্বড কটন · ১৮০ জিএসএম',
+    detail:
+      'Soft, breathable everyday tee in smooth combed cotton with a clean ribbed collar and a comfortable regular fit — made for Dhaka heat.',
+    detailBn:
+      'নরম, শ্বাস নেওয়া যায় এমন প্রতিদিনের টি — মসৃণ কম্বড কটন, পরিষ্কার রিবড কলার আর আরামদায়ক রেগুলার ফিট। ঢাকার গরমের জন্য বানানো।',
+    image: cottonTeeWhite,
+    gallery: [cottonTeeWhite],
+    colors: [{ name: 'Classic White', nameBn: 'ক্লাসিক হোয়াইট', image: cottonTeeWhite }],
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 2,
+    slug: 'breathable-linen-casual-shirt',
+    name: 'Breathable Linen Casual Shirt',
+    nameBn: 'শ্বাস নেওয়া লিনেন ক্যাজুয়াল শার্ট',
+    category: 'Casual Shirts',
+    categoryBn: 'ক্যাজুয়াল শার্ট',
+    price: 1850,
+    fabric: '100% Linen',
+    fabricBn: '১০০% লিনেন',
+    detail:
+      'Airy pure linen shirt with a button-down collar and a relaxed fit that stays cool and fresh all day, even in humid weather.',
+    detailBn:
+      'হালকা খাঁটি লিনেন শার্ট — বাটন-ডাউন কলার আর রিলাক্সড ফিট, ভ্যাপসা গরমেও সারাদিন ঠান্ডা আর সতেজ লাগবে।',
+    image: linenShirtSky,
+    gallery: [linenShirtSky],
+    colors: [{ name: 'Sky Blue', nameBn: 'আকাশি নীল', image: linenShirtSky }],
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 3,
+    slug: 'classic-pique-cotton-polo',
+    name: 'Classic Pique Cotton Polo',
+    nameBn: 'ক্লাসিক পিকে কটন পোলো',
+    category: 'Knitwear',
+    categoryBn: 'নিটওয়্যার',
+    price: 1450,
+    fabric: '100% Pique Cotton · 220 GSM',
+    fabricBn: '১০০% পিকে কটন · ২২০ জিএসএম',
+    detail:
+      'Smart everyday polo in breathable pique cotton with a neat collar, two-button placket and ribbed cuffs — office, outing or adda, it fits everywhere.',
+    detailBn:
+      'শ্বাস নেওয়া যায় এমন পিকে কটনে স্মার্ট প্রতিদিনের পোলো — পরিষ্কার কলার, দুই বোতামের প্ল্যাকেট আর রিবড কাফ। অফিস, ঘোরাঘুরি বা আড্ডা — সব জায়গায় মানাবে।',
+    image: poloNavy,
+    gallery: [poloNavy],
+    colors: [{ name: 'Deep Navy', nameBn: 'গাঢ় নেভি', image: poloNavy }],
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 4,
+    slug: 'comfort-stretch-chinos',
+    name: 'Comfort Stretch Chinos',
+    nameBn: 'কমফোর্ট স্ট্রেচ চিনোস',
+    category: 'Trousers',
+    categoryBn: 'ট্রাউজার',
+    price: 1950,
+    fabric: '97% Cotton / 3% Spandex',
+    fabricBn: '৯৭% কটন / ৩% স্প্যানডেক্স',
+    detail:
+      'Everyday chinos in soft stretch cotton twill with a clean flat front, deep pockets and a tapered leg — comfortable from morning to night.',
+    detailBn:
+      'নরম স্ট্রেচ কটন টুইলে প্রতিদিনের চিনোস — পরিষ্কার ফ্ল্যাট ফ্রন্ট, গভীর পকেট আর টেপারড লেগ। সকাল থেকে রাত পর্যন্ত আরামদায়ক।',
+    image: chinosKhaki,
+    gallery: [chinosKhaki],
+    colors: [{ name: 'Khaki', nameBn: 'খাকি', image: chinosKhaki }],
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 5,
+    slug: 'classic-cotton-panjabi',
+    name: 'Classic Cotton Panjabi',
+    nameBn: 'ক্লাসিক কটন পাঞ্জাবি',
+    category: 'Panjabi',
+    categoryBn: 'পাঞ্জাবি',
+    price: 2450,
+    fabric: '100% Cotton',
+    fabricBn: '১০০% কটন',
+    detail:
+      'Elegant everyday panjabi in soft breathable cotton with a mandarin collar, front button placket and side slits — for Jummah, Eid and family occasions.',
+    detailBn:
+      'নরম, শ্বাস নেওয়া যায় এমন কটনে মার্জিত প্রতিদিনের পাঞ্জাবি — ম্যান্ডারিন কলার, সামনের বোতামের প্ল্যাকেট আর সাইড স্লিট। জুম্মা, ঈদ আর পারিবারিক অনুষ্ঠানের জন্য।',
+    image: panjabiCream,
+    gallery: [panjabiCream],
+    colors: [{ name: 'Cream', nameBn: 'ক্রিম', image: panjabiCream }],
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+];
+
+export const CATEGORIES = [...new Set(PRODUCTS.map((p) => p.category))];
+
+export function formatTaka(n: number): string {
+  return '৳' + n.toLocaleString('en-IN');
+}
