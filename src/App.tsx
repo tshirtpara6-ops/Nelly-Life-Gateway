@@ -1,3 +1,4 @@
+// rebuild trigger — retry Cloudflare Pages build
 import { useEffect, useRef, useState } from 'react';
 import {
   AtSign,
