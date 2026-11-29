@@ -29,6 +29,7 @@ import {
   type Product,
   type TopAudience,
 } from './data/products';
+import { DEMO_PRODUCTS, DEMO_HERO_BANNER } from './data/demoProducts';
 
 /* ---------------------------------------------------------------------------
    Neyli Life — LIGHT GATEWAY (Cloudflare)
@@ -54,6 +55,17 @@ const WORDMARK_DARK = './assets/aistudio/nylilife_for_dark_footer.svg';
 
 const vercelShop = `${VERCEL_URL}#/shop`;
 const vercelProduct = (slug: string) => `${VERCEL_URL}#/product/${slug}`;
+
+/* Visible product list — the 5 REAL products plus the demo catalogue,
+   filtered by the site settings (siteSettings.ts): a demo shows ONLY
+   when showDemo is true AND its demoId is NOT in hiddenDemoIds. Real
+   products are never filtered. Demos are appended AFTER the real
+   products, in catalog order, so every section lists real first. */
+export function visibleProducts(site: SiteSettings): Product[] {
+  if (!site.showDemo) return PRODUCTS;
+  const hidden = new Set(site.hiddenDemoIds);
+  return [...PRODUCTS, ...DEMO_PRODUCTS.filter((p) => p.demoId === undefined || !hidden.has(p.demoId))];
+}
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('bn');
@@ -90,11 +102,12 @@ export default function App() {
         setMobileNav={setMobileNav}
         dark={dark}
         toggleTheme={toggleTheme}
+        site={site}
       />
       <main className="flex-1">
         <Hero t={t} lang={lang} site={site} />
         <TrustStrip t={t} lang={lang} />
-        <HomeSections t={t} lang={lang} />
+        <HomeSections t={t} lang={lang} site={site} />
       </main>
       <Footer t={t} lang={lang} site={site} />
     </div>
@@ -111,6 +124,7 @@ function Header({
   setMobileNav,
   dark,
   toggleTheme,
+  site,
 }: {
   t: Record<string, string>;
   lang: Lang;
@@ -119,6 +133,7 @@ function Header({
   setMobileNav: (v: boolean) => void;
   dark: boolean;
   toggleTheme: () => void;
+  site: SiteSettings;
 }) {
   // Mega menu — FabriLife style, rebuilt to the reference screenshot
   // (Jaber, 2026-11-29): a wide white panel under the nav with three
@@ -243,14 +258,19 @@ function Header({
   };
   const audLabel = (aud: TopAudience) =>
     aud === 'men' ? t.audMen : aud === 'women' ? t.audWomen : aud === 'teens' ? t.audTeens : t.audKids;
-  const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
+  // The menu works off the VISIBLE list (real + allowed demos). Demos
+  // share the real categories and carry no audience, so the columns and
+  // the audience items are unchanged by them — only New Arrivals grows,
+  // and it is CAPPED AT 4 (2x2) so the panel never grows to 10 thumbs.
+  const allProducts = visibleProducts(site);
+  const newArrivals = allProducts.filter((p) => p.badge === 'new').slice(0, 4);
   // The panel for whatever is open right now (null = closed).
   const panel =
     menuOpen === null
       ? null
       : menuOpen === 'shop'
         ? {
-            columns: groupColumns(PRODUCTS),
+            columns: groupColumns(allProducts),
             newArrivals,
             viewAllHref: vercelShop,
             viewAllLabel: t.viewAll,
@@ -258,9 +278,11 @@ function Header({
         : {
             columns:
               menuOpen === 'men' || menuOpen === 'women'
-                ? groupColumns(productsOfAudience(PRODUCTS, menuOpen))
-                : subColumns(menuOpen, productsOfAudience(PRODUCTS, menuOpen)),
-            newArrivals: productsOfAudience(PRODUCTS, menuOpen).filter((p) => p.badge === 'new'),
+                ? groupColumns(productsOfAudience(allProducts, menuOpen))
+                : subColumns(menuOpen, productsOfAudience(allProducts, menuOpen)),
+            newArrivals: productsOfAudience(allProducts, menuOpen)
+              .filter((p) => p.badge === 'new')
+              .slice(0, 4),
             viewAllHref: `${VERCEL_URL}#/shop/audience/${menuOpen}`,
             viewAllLabel: `${t.viewAll} ${audLabel(menuOpen)}`,
           };
@@ -333,7 +355,7 @@ function Header({
               audience (see presentAudiences). Hovering opens the SAME
               shared mega panel as Shop, with that audience's columns;
               clicking the label goes to that audience's shop page. */}
-          {presentAudiences(PRODUCTS).map((aud) => (
+          {presentAudiences(allProducts).map((aud) => (
             <div key={aud} onMouseEnter={() => openMenu(aud)} onMouseLeave={scheduleClose}>
               <a
                 href={`${VERCEL_URL}#/shop/audience/${aud}`}
@@ -519,7 +541,7 @@ function Header({
             </button>
             {mobileCat && (
               <div className="mb-1 ml-3 space-y-4 border-l-2 border-[#dfe3e8] pl-3 dark:border-[#2e3237]">
-                {groupColumns(PRODUCTS).map((g) => (
+                {groupColumns(allProducts).map((g) => (
                   <div key={g.key}>
                     <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#ea580c] dark:text-[#f97316]">
                       {g.heading}
@@ -575,7 +597,7 @@ function Header({
             )}
             {/* Audience links on mobile — plain links, no hover on touch.
                 Only audiences that have products appear (data-driven). */}
-            {presentAudiences(PRODUCTS).map((aud) => (
+            {presentAudiences(allProducts).map((aud) => (
               <a
                 key={aud}
                 href={`${VERCEL_URL}#/shop/audience/${aud}`}
@@ -604,13 +626,14 @@ function Header({
 function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: SiteSettings }) {
   // The one and only main hero — FabriLife model, as Jaber approved:
   // ONLY the big image, no headline, no tagline, no text on the image.
-  // HERO IMAGE COMES FROM CLOUDINARY ONLY: the URL is the one Jaber
-  // uploads in admin Settings (সাইট ডিজাইন → হিরোর বড় ছবি). There is
-  // deliberately NO local fallback photo — nothing heavy lives on
-  // Cloudflare. Until she sets it, the hero is a plain navy brand block
-  // with the pill buttons still visible, never a broken image.
+  // HERO IMAGE PRIORITY: (1) the URL Jaber uploads in admin Settings
+  // (সাইট ডিজাইন → হিরোর বড় ছবি, Cloudinary) — her own image ALWAYS
+  // wins; (2) the demo hero banner (DEMO_HERO_BANNER, bundled with the
+  // demo catalogue) while showDemo is on, so the page looks finished
+  // before she sets her own image; (3) the plain navy brand block when
+  // showDemo is off and no image is set — never a broken image.
   // The button label comes from Settings too. Both buttons open Vercel.
-  const heroImg = site.heroImageUrl; // '' = not set yet
+  const heroImg = site.heroImageUrl || (site.showDemo ? DEMO_HERO_BANNER : '');
   const button = lang === 'bn' ? site.heroButtonBn : site.heroButtonEn;
   return (
     <section className="relative">
@@ -713,7 +736,14 @@ function TrustStrip({ t, lang }: { t: Record<string, string>; lang: Lang }) {
    Small thumbs show only the price pill straddling the photo's bottom
    edge (no name, no badges on the card).
    NOTE: the product list is still the built-in static list in this build
-   — the live link (admin products → gateway) is a planned next phase. */
+   — the live link (admin products → gateway) is a planned next phase.
+   v6.5 (demo catalogue): sections are STILL determined by the REAL
+   products only — a group with only demos renders no section — but each
+   section is FILLED with the visible demos after the real products
+   (real first, demos in catalog order). New Arrivals: up to 10 thumbs
+   (2 real new + 8 demo new), no hero. Hero sections: hero + up to 6
+   thumbs. The section hero is ALWAYS a real product (first real
+   featured, else first real) — never a demo. */
 
 const GROUP_ORDER = ['topwear', 'bottomwear', 'traditional'];
 
@@ -728,17 +758,28 @@ interface HomeSection {
   hero: boolean;
 }
 
-function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[] {
+function buildHomeSections(t: Record<string, string>, lang: Lang, site: SiteSettings): HomeSection[] {
   const sections: HomeSection[] = [];
 
+  // Visible demos, in catalog order (showDemo + hiddenDemoIds already
+  // applied by visibleProducts). Sections are decided by REAL products
+  // only; demos only FILL a section that already exists, real first.
+  const demos = visibleProducts(site).filter((p) => p.demo);
+
   // 1) New Arrivals — the NEW-badge products (admin "নতুন আগমন" flag later).
-  // No hero here: just the thumbs, two lines.
-  const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
+  // No hero here: just the thumbs, two lines, capped at 10 total
+  // (2 real new + 8 demo new).
+  const newArrivals = [
+    ...PRODUCTS.filter((p) => p.badge === 'new'),
+    ...demos.filter((p) => p.badge === 'new'),
+  ].slice(0, 10);
   if (newArrivals.length > 0) {
     sections.push({ key: 'new', eyebrow: 'NEW', title: t.megaNewArrivals, products: newArrivals, hero: false });
   }
 
   // 2) Featured — the products flagged featured (admin Featured checkbox).
+  // Exists only when a REAL product is featured; demo featured products
+  // fill the thumbs after the real ones.
   const featured = PRODUCTS.filter((p) => p.featured);
   if (featured.length > 0) {
     sections.push({
@@ -746,13 +787,15 @@ function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[]
       eyebrow: t.only5,
       title: t.featured,
       sub: t.featuredSub,
-      products: featured,
+      products: [...featured, ...demos.filter((p) => p.featured)],
       hero: true,
     });
   }
 
-  // 3) One section per product group, in GROUP_ORDER, then any new group
-  // in the order it first appears in the data. Zero products → no section.
+  // 3) One section per REAL product group, in GROUP_ORDER, then any new
+  // group in the order it first appears in the data. Zero REAL products
+  // → no section, even if demos exist for that group. Demos of the same
+  // group fill the thumbs after the real products.
   const byGroup = new Map<string, Product[]>();
   for (const p of PRODUCTS) {
     const list = byGroup.get(p.group) ?? [];
@@ -764,7 +807,7 @@ function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[]
     ...[...byGroup.keys()].filter((g) => !GROUP_ORDER.includes(g)),
   ];
   for (const g of orderedGroups) {
-    const ps = byGroup.get(g)!;
+    const ps = [...byGroup.get(g)!, ...demos.filter((d) => d.group === g)];
     const first = ps[0];
     sections.push({
       key: `group-${g}`,
@@ -810,8 +853,8 @@ function buildHomeSections(t: Record<string, string>, lang: Lang): HomeSection[]
   return sections;
 }
 
-function HomeSections({ t, lang }: { t: Record<string, string>; lang: Lang }) {
-  const sections = buildHomeSections(t, lang);
+function HomeSections({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: SiteSettings }) {
+  const sections = buildHomeSections(t, lang, site);
   return (
     <>
       {sections.map((section) => (
@@ -830,15 +873,22 @@ function HomeSectionBlock({
   t: Record<string, string>;
   lang: Lang;
 }) {
-  // Hero card = the section's MOST BEAUTIFUL product: the first product
-  // carrying the featured flag; if a category has no featured product,
-  // fall back to its first product (Jaber, 2026-11-29). The hero is
-  // TAKEN FROM the products — never a separate/uploaded image — and it
-  // never also appears in the thumbs. A 1-product section is just its hero.
-  const hero = section.products.find((p) => p.featured) ?? section.products[0];
-  const thumbs = section.hero
-    ? section.products.filter((p) => p.slug !== hero.slug)
-    : section.products;
+  // Hero card = the section's MOST BEAUTIFUL REAL product: the first
+  // REAL product carrying the featured flag; if a category has no
+  // featured real product, fall back to its first REAL product (Jaber,
+  // 2026-11-29). A demo is NEVER the hero, even when it is featured.
+  // The hero is TAKEN FROM the products — never a separate/uploaded
+  // image — and it never also appears in the thumbs. A 1-product
+  // section is just its hero. Thumbs are capped so a filled section
+  // stays at the v6.4 geometry: hero + up to 6 thumbs, New Arrivals
+  // up to 10 thumbs (already capped when the section was built).
+  const hero =
+    section.products.find((p) => p.featured && !p.demo) ??
+    section.products.find((p) => !p.demo) ??
+    section.products[0];
+  const thumbs = (
+    section.hero ? section.products.filter((p) => p.slug !== hero.slug) : section.products
+  ).slice(0, section.hero ? 6 : 10);
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-6 sm:px-6 md:py-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
