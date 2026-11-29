@@ -669,82 +669,142 @@ function ProductCard({ t, lang, product }: { t: Record<string, string>; lang: La
   );
 }
 
-/* ---------------- Footer — original Footer, slimmed ---------------- */
-
+/* ---------------- Footer — Jaber's own design, from her project ----------------
+   Her Footer.tsx (jabermuhammad/neylilife, "Design premium e-commerce UI"):
+   dark footer, 4 columns — (1) logo + link list, (2) subscribe + customer
+   service, (3) follow-us round icons + payment methods, (4) app download
+   badges — plus a bottom bar (© + sitemap/accessibility/language).
+   Adapted for Neyli Life, keeping only REAL things:
+   - SKIP the newsletter subscribe (it only showed a fake alert, no backend),
+     the app-download badges (no Neyli app), the WhatsApp social link
+     (no WhatsApp anywhere on the gateway), and dead policy links.
+   - KEEP her dark 4-column layout, round social icons, payment chips,
+     bottom copyright bar. Column 4 becomes New Arrivals (real products).
+   - Real Neyli contact from Settings; all links go to real pages. */
 function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: SiteSettings }) {
+  const newArrivals = PRODUCTS.filter((p) => p.badge === 'new');
   return (
-    <footer id="contact" className="border-t border-[#dfe3e8] bg-[#ffffff] text-[#636b73] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#9aa0a6]">
-      <div className="mx-auto max-w-[1060px] px-4 py-6 sm:px-6">
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:items-center">
-          {/* Brand wordmark — same light chip as the header in dark mode. */}
+    <footer id="contact" className="bg-[#161a1d] text-[#f0f2ed]">
+      <div className="mx-auto max-w-[1060px] px-4 py-12 sm:px-6 md:py-16">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+          {/* Col 1: logo + tagline + quick links */}
           <div>
-            <a href={VERCEL_URL} className="inline-flex items-center dark:rounded-md dark:bg-[#f4f5f2] dark:px-2 dark:py-1" aria-label="Neyli Life">
+            <a href={VERCEL_URL} className="inline-block rounded-md bg-[#f4f5f2] px-2 py-1" aria-label="Neyli Life">
               <img src={WORDMARK} alt="Neyli Life" className="h-7 w-auto" />
             </a>
-            <p className="mt-3 text-xs leading-relaxed">
+            <p className="mt-4 text-sm leading-relaxed text-[#f0f2ed]/70">
               {lang === 'bn' ? site.brandTaglineBn : site.brandTagline}
+            </p>
+            <nav className="mt-5 space-y-2.5">
+              <a href={vercelShop} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.shop}
+              </a>
+              <a href={VERCEL_URL} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.viewCollection}
+              </a>
+              <a href="#contact" className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+                {t.contact}
+              </a>
+            </nav>
+          </div>
+
+          {/* Col 2: customer service — real phone, email, address */}
+          <div>
+            <h3 className="text-base font-medium">{t.footerService}</h3>
+            <div className="mt-4 space-y-2.5 text-sm">
+              <a
+                href={`tel:${site.contactPhone.replace(/\s+/g, '')}`}
+                className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+              >
+                <Phone className="h-4 w-4" />
+                <span className="font-mono tabular-nums">{site.contactPhone}</span>
+              </a>
+              <a
+                href={`mailto:${site.contactEmail}`}
+                className="flex items-center gap-2 text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]"
+              >
+                <Mail className="h-4 w-4" />
+                <span>{site.contactEmail}</span>
+              </a>
+              <p className="text-xs leading-relaxed text-[#f0f2ed]/70">{site.shopAddress}</p>
+            </div>
+            <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-[#f0f2ed]/60">
+              {t.trustDelivery} ·{' '}
+              {lang === 'bn'
+                ? `${formatTaka(FREE_DELIVERY_MIN)}-র উপরে ফ্রি ডেলিভারি`
+                : `Free delivery over ${formatTaka(FREE_DELIVERY_MIN)}`}
             </p>
           </div>
 
-          {/* Contact — phone number shown as plain text; ordering happens on the full site. */}
-          <div className="space-y-1 text-xs">
-            <a
-              href={`tel:${site.contactPhone.replace(/\s+/g, '')}`}
-              className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[#3d444a] transition-colors hover:text-[#056dc4] dark:text-[#c9cdc4] dark:hover:text-[#0c96fe]"
-            >
-              <Phone className="h-3.5 w-3.5 text-[#056dc4] dark:text-[#0c96fe]" />
-              <span>{site.contactPhone}</span>
-            </a>
-            <div>
+          {/* Col 3: follow us — round icons — + payment methods */}
+          <div>
+            <h3 className="text-base font-medium">{t.footerFollow}</h3>
+            <div className="mt-4 flex gap-3">
               <a
-                href={`mailto:${site.contactEmail}`}
-                className="inline-flex items-center gap-1.5 text-[#3d444a] transition-colors hover:text-[#056dc4] dark:text-[#c9cdc4] dark:hover:text-[#0c96fe]"
+                href={FACEBOOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
               >
-                <Mail className="h-3.5 w-3.5 text-[#056dc4] dark:text-[#0c96fe]" />
-                <span>{site.contactEmail}</span>
+                <Facebook className="h-5 w-5 text-[#f0f2ed]/70" />
+              </a>
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+              >
+                <Instagram className="h-5 w-5 text-[#f0f2ed]/70" />
               </a>
             </div>
-            <p className="pt-1 text-[11px]">{site.shopAddress}</p>
+            <p className="mt-4 text-sm leading-relaxed text-[#f0f2ed]/60">{t.footerFollowSub}</p>
+            <div className="mt-6 border-t border-white/10 pt-5">
+              <h4 className="text-sm font-medium">{t.footerPayment}</h4>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {['COD', 'bKash', 'Nagad'].map((m) => (
+                  <span key={m} className="bg-white/10 px-3 py-1.5 text-xs font-semibold text-[#f0f2ed]/70">
+                    {m}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
 
-          {/* Social */}
-          <div className="flex items-center gap-3">
-            <a
-              href={FACEBOOK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Facebook"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#dfe3e8] bg-[#f8f9f6] text-[#3d444a] transition-colors hover:border-[#0c63e5] hover:bg-[#0c63e5]/10 hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#26292e] dark:text-[#c9cdc4] dark:hover:border-[#0c96fe] dark:hover:bg-[#0c96fe]/10 dark:hover:text-[#0c96fe]"
-            >
-              <Facebook className="h-4 w-4" />
-            </a>
-            <a
-              href={INSTAGRAM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Instagram"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[#dfe3e8] bg-[#f8f9f6] text-[#3d444a] transition-colors hover:border-[#0c63e5] hover:bg-[#0c63e5]/10 hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#26292e] dark:text-[#c9cdc4] dark:hover:border-[#0c96fe] dark:hover:bg-[#0c96fe]/10 dark:hover:text-[#0c96fe]"
-            >
-              <Instagram className="h-4 w-4" />
-            </a>
-          </div>
-
-          {/* Payment — text chips only, no logos, no links. */}
-          <div className="text-xs text-[#3d444a] dark:text-[#c9cdc4] lg:text-right">
-            <div className="flex flex-wrap gap-1.5 lg:justify-end">
-              {['COD', 'bKash', 'Nagad'].map((m) => (
-                <span
-                  key={m}
-                  className="rounded-full border border-[#dfe3e8] bg-[#f8f9f6] px-2.5 py-1 text-[11px] font-semibold text-[#3d444a] dark:border-[#2e3237] dark:bg-[#26292e] dark:text-[#c9cdc4]"
-                >
-                  {m}
-                </span>
+          {/* Col 4: new arrivals — the 2 NEW products, real links */}
+          <div>
+            <h3 className="text-base font-medium">{t.footerNew}</h3>
+            <div className="mt-4 space-y-3">
+              {newArrivals.map((p) => (
+                <a key={p.id} href={vercelProduct(p.slug)} className="group flex items-center gap-3">
+                  <img
+                    src={p.image}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-12 w-12 shrink-0 rounded object-cover"
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm text-[#f0f2ed]/80 transition-colors group-hover:text-[#f97316]">
+                      {lang === 'bn' ? p.nameBn : p.name}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-xs tabular-nums text-[#f0f2ed]/60">
+                      {formatTaka(p.price)}
+                    </span>
+                  </span>
+                </a>
               ))}
             </div>
-            <p className="mt-2">
-              <a href={vercelShop} className="font-semibold text-[#056dc4] hover:underline dark:text-[#0c96fe]">
-                {t.mainSite} →
-              </a>
+          </div>
+        </div>
+
+        {/* Bottom bar: copyright + language */}
+        <div className="mt-12 border-t border-white/10 pt-6">
+          <div className="flex flex-col items-center justify-between gap-3 md:flex-row">
+            <p className="text-sm text-[#f0f2ed]/60">{t.footerRights}</p>
+            <p className="text-xs text-[#f0f2ed]/60">
+              {t.footerLang}: <span className="text-[#f97316]">{lang === 'bn' ? 'বাংলা' : 'English'}</span>
             </p>
           </div>
         </div>
