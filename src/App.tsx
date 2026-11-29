@@ -106,13 +106,8 @@ export default function App() {
       />
       <main className="flex-1">
         <Hero t={t} lang={lang} site={site} />
-        <TrustStrip t={t} lang={lang} />
+        <TrustStrip t={t} lang={lang} freeMin={effectiveFreeMin(site)} />
         <HomeSections t={t} lang={lang} site={site} />
-        {/* Bottom breathing room (live check, 2026-11-29): the last
-            section's "আরো দেখুন" button hangs -bottom-12 below the last
-            card — without this the white button lands on the dark footer
-            and looks misplaced. */}
-        <div aria-hidden="true" className="h-12" />
       </main>
       <Footer t={t} lang={lang} site={site} />
     </div>
@@ -320,7 +315,7 @@ function Header({
       ref={headerRef}
       className="sticky top-0 z-40 border-b border-[#dfe3e8] bg-[#ffffff]/95 backdrop-blur-md dark:border-[#2e3237] dark:bg-[#1d1f24]/95"
     >
-      <div className="mx-auto flex h-14 max-w-[1060px] items-center justify-between gap-2 px-4 sm:gap-8 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-[1060px] items-center justify-between gap-1 px-3 sm:gap-8 sm:px-6">
         {/* Brand SVG wordmark. Light mode: the ORIGINAL wordmark (dark royal
             blue + orange-red), exactly as the original Navbar. Dark mode:
             the SAME white-variant logo as the footer (blue parts white,
@@ -334,7 +329,10 @@ function Header({
           className="inline-flex shrink-0 items-center whitespace-nowrap"
           aria-label="Neyli Life"
         >
-          <img src={dark ? WORDMARK_DARK : WORDMARK} alt="Neyli Life" className="h-[18px] w-auto sm:h-7" />
+          {/* Real logo image, always one line (G-P2-3): the wordmark never
+              wraps and never shrinks — h-4 on small phones so the header
+              controls still fit at ~320px; the controls shrink instead. */}
+          <img src={dark ? WORDMARK_DARK : WORDMARK} alt="Neyli Life" className="h-4 w-auto shrink-0 sm:h-7" />
         </a>
 
         <nav className="hidden items-center gap-2 text-sm font-medium text-[#4a5159] dark:text-[#c9cdc4] md:flex" aria-label="Main">
@@ -379,17 +377,17 @@ function Header({
           </a>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex h-10 shrink-0 items-center gap-0.5 rounded-md border border-[#dfe3e8] bg-[#f4f5f2] p-0.5 text-[11px] font-medium dark:border-[#2e3237] dark:bg-[#161a1d]"
+            className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-md border border-[#dfe3e8] bg-[#f4f5f2] p-0.5 text-[10px] font-medium dark:border-[#2e3237] dark:bg-[#161a1d] sm:h-10 sm:text-[11px]"
           >
             <button
               type="button"
               onClick={() => setLang('bn')}
               aria-pressed={lang === 'bn'}
-              className={`h-8 cursor-pointer whitespace-nowrap rounded border px-2.5 transition-colors ${
+              className={`h-7 cursor-pointer whitespace-nowrap rounded border px-2 transition-colors sm:h-8 sm:px-2.5 ${
                 lang === 'bn'
                   ? 'border-transparent bg-[#0c63e5] font-semibold text-white'
                   : 'border-transparent text-[#4a5159] hover:bg-white hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]'
@@ -401,13 +399,14 @@ function Header({
               type="button"
               onClick={() => setLang('en')}
               aria-pressed={lang === 'en'}
-              className={`h-8 cursor-pointer whitespace-nowrap rounded border px-2.5 transition-colors ${
+              className={`h-7 cursor-pointer whitespace-nowrap rounded border px-2 transition-colors sm:h-8 sm:px-2.5 ${
                 lang === 'en'
                   ? 'border-transparent bg-[#0c63e5] font-semibold text-white'
                   : 'border-transparent text-[#4a5159] hover:bg-white hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]'
               }`}
             >
-              English
+              <span className="sm:hidden">EN</span>
+              <span className="hidden sm:inline">English</span>
             </button>
           </div>
 
@@ -419,7 +418,7 @@ function Header({
             aria-label={dark ? t.themeLight : t.themeDark}
             aria-pressed={dark}
             title={dark ? t.themeLight : t.themeDark}
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-[#dfe3e8] bg-[#ffffff] text-[#161a1d] transition-colors hover:bg-[#eff2f5] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:bg-[#26292e]"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-[#dfe3e8] bg-[#ffffff] text-[#161a1d] transition-colors hover:bg-[#eff2f5] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:bg-[#26292e] sm:h-10 sm:w-10"
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -427,7 +426,7 @@ function Header({
           <button
             type="button"
             onClick={() => setMobileNav(!mobileNav)}
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-[#dfe3e8] bg-[#ffffff] text-[#161a1d] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] md:hidden"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-[#dfe3e8] bg-[#ffffff] text-[#161a1d] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] sm:h-10 sm:w-10 md:hidden"
             aria-label="Menu"
           >
             {mobileNav ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -651,12 +650,11 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
           <img
             src={heroImg}
             alt="Neyli Life"
-            width={1600}
-            height={1000}
+            width={2736}
+            height={912}
             fetchPriority="high"
             loading="eager"
             decoding="async"
-            sizes="100vw"
             className="h-[60vh] min-h-[380px] w-full object-cover sm:h-[66vh]"
           />
         ) : (
@@ -689,21 +687,28 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
   );
 }
 
+/* Free-delivery threshold from admin Settings (G-P2-2), with the 1300
+   constant as fallback — freeDeliveryMin is being added to SiteSettings
+   by the fix coordinator, so this works before and after it lands. */
+function effectiveFreeMin(site: SiteSettings): number {
+  const v = (site as unknown as { freeDeliveryMin?: number }).freeDeliveryMin;
+  return typeof v === 'number' && v > 0 ? v : FREE_DELIVERY_MIN;
+}
+
 /* Slim, quiet trust strip — one row, small icons, no cards. */
-function TrustStrip({ t, lang }: { t: Record<string, string>; lang: Lang }) {
+function TrustStrip({ t, lang, freeMin }: { t: Record<string, string>; lang: Lang; freeMin: number }) {
   const items = [
     { icon: Banknote, label: t.trustCod },
     { icon: Truck, label: t.trustDelivery },
     { icon: ShieldCheck, label: t.trustFabric },
-    // Free-delivery micro-line. The threshold comes from ONE constant,
-    // FREE_DELIVERY_MIN in data/products.ts — change it there and this
-    // line updates everywhere.
+    // Free-delivery micro-line. The threshold comes from admin Settings
+    // (effectiveFreeMin), with FREE_DELIVERY_MIN as fallback.
     {
       icon: Package,
       label:
         lang === 'bn'
-          ? `${formatTaka(FREE_DELIVERY_MIN)}-র উপরে ফ্রি ডেলিভারি`
-          : `Free delivery over ${formatTaka(FREE_DELIVERY_MIN)}`,
+          ? `${formatTaka(freeMin)}-র উপরে ফ্রি ডেলিভারি`
+          : `Free delivery over ${formatTaka(freeMin)}`,
     },
   ];
   return (
@@ -894,6 +899,16 @@ function HomeSectionBlock({
   const thumbs = (
     section.hero ? section.products.filter((p) => p.slug !== hero.slug) : section.products
   ).slice(0, section.hero ? 6 : 10);
+  // View More / section-name link (P2-24): a group section opens its own
+  // first category on the shop, an audience section its audience page;
+  // New Arrivals / Featured keep the generic shop link.
+  const firstCategory = section.products[0]?.category;
+  const sectionShopLink =
+    section.key.startsWith('group-') && firstCategory
+      ? `${VERCEL_URL}#/shop/category/${encodeURIComponent(firstCategory)}`
+      : section.key.startsWith('audience-')
+        ? `${VERCEL_URL}#/shop/audience/${section.key.slice('audience-'.length)}`
+        : vercelShop;
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-3 sm:px-6 md:py-4">
       {/* Thin eyebrow label only (Jaber, 2026-11-29: the thin TOPWEAR /
@@ -908,7 +923,7 @@ function HomeSectionBlock({
           </p>
           {!section.hero && (
             <h2 className="mt-1 text-base font-semibold text-[#161a1d] dark:text-[#f0f2ed]">
-              <a href={vercelShop} className="transition-colors hover:text-[#056dc4] dark:hover:text-[#0c96fe]">
+              <a href={sectionShopLink} className="transition-colors hover:text-[#056dc4] dark:hover:text-[#0c96fe]">
                 {section.title}
               </a>
             </h2>
@@ -923,17 +938,15 @@ function HomeSectionBlock({
           equal it EXACTLY only when the thumbs carry no bottom padding
           and the row gap equals the column gap: gap-y-4 (16px) + pb-0.
           The price pill hangs 12px below each thumb into that 16px gap,
-          so nothing overlaps. View More sits -bottom-12 below the last
-          card, keeping the same 2px clearance under the pill. */}
+          so nothing overlaps. View More sits in the flow under the grid
+          (mt-4 clears the pills, which hang 12px below the last row). */}
       <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         {/* Big hero card: the section's featured product's photo, shown
             big and SQUARE. No product name and no price on it — only the
             SECTION name, small and light at the bottom-left (Jaber,
             2026-11-29, FabriLife screenshot). Spans 2 rows. The wrapper
-            is the grid item (relative) so that a hero-only section's
-            View More can anchor directly under the hero card,
-            right-aligned with the hero's right edge — never floating in
-            empty section space (live check, 2026-11-29). */}
+            is the grid item (relative) so the section name can sit on
+            the hero image, bottom-left. */}
         {section.hero && (
         <div className="relative col-span-2 lg:row-span-2">
           {/* Clean hero image: the photo is the section's featured
@@ -963,48 +976,28 @@ function HomeSectionBlock({
           {/* Section name ON the hero image — bottom-left, small and
               light (Jaber, 2026-11-29). Tapping it opens the shop. */}
           <a
-            href={vercelShop}
+            href={sectionShopLink}
             className="absolute bottom-3 left-3 z-10 max-w-[85%] truncate text-sm font-medium text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-opacity hover:opacity-85 sm:text-base"
           >
             {section.title}
           </a>
-          {/* Hero-only section (no thumbs): View More sits directly under
-              the hero card, right-aligned with the hero's right edge —
-              the same small button as on the last thumb, never floating
-              in empty section space. -bottom-12 keeps the same 2px
-              clearance under the price-pill line as the last-card one. */}
-          {thumbs.length === 0 && (
-            <a
-              href={vercelShop}
-              className="absolute -bottom-12 right-0 z-10 inline-flex items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-3.5 py-2 text-xs font-semibold text-[#161a1d] shadow-md transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
-            >
-              {t.viewMore} <ChevronRight size={15} />
-            </a>
-          )}
         </div>
         )}
-        {thumbs.map((p, i) =>
-          i === thumbs.length - 1 ? (
-            <div key={p.id} className="relative">
-              <ProductCard lang={lang} product={p} />
-              {/* View More — on the bottom-right corner of the last card
-                  (her screenshots): a small white button, just below the
-                  card's corner so it never covers the price pill. It opens
-                  the shop, where the whole section's products are listed.
-                  -bottom-12 (not -bottom-8): with the thumbs' bottom
-                  padding removed, this keeps the same 2px clearance
-                  under the price pill. */}
-              <a
-                href={vercelShop}
-                className="absolute -bottom-12 right-0 z-10 inline-flex items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-3.5 py-2 text-xs font-semibold text-[#161a1d] shadow-md transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
-              >
-                {t.viewMore} <ChevronRight size={15} />
-              </a>
-            </div>
-          ) : (
-            <ProductCard key={p.id} lang={lang} product={p} />
-          ),
-        )}
+        {thumbs.map((p) => (
+          <ProductCard key={p.id} lang={lang} product={p} />
+        ))}
+      </div>
+      {/* View More — in the normal flow under the grid, right-aligned
+          (P3-4): the old -bottom-12 absolute button hung 48px below the
+          last card and protruded into the next section. mt-4 clears the
+          price pills, which hang 12px below the last row. */}
+      <div className="mt-4 flex justify-end">
+        <a
+          href={sectionShopLink}
+          className="inline-flex items-center gap-1 rounded-md border border-[#dfe3e8] bg-white px-3.5 py-2 text-xs font-semibold text-[#161a1d] shadow-md transition-colors hover:border-[#0c63e5] hover:text-[#056dc4] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:text-[#f0f2ed] dark:hover:border-[#0c96fe] dark:hover:text-[#0c96fe]"
+        >
+          {t.viewMore} <ChevronRight size={15} />
+        </a>
       </div>
     </section>
   );
@@ -1239,10 +1232,18 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
                   the second line — now it breaks only at the "·". */}
               <span className="whitespace-nowrap">{t.trustDelivery}</span>
               {' · '}
+              {/* Delivery charges from admin Settings (P2-13) + the free-
+                  delivery threshold (G-P2-2). Each phrase stays whole. */}
               <span className="whitespace-nowrap">
                 {lang === 'bn'
-                  ? `${formatTaka(FREE_DELIVERY_MIN)}-র উপরে ফ্রি ডেলিভারি`
-                  : `Free delivery over ${formatTaka(FREE_DELIVERY_MIN)}`}
+                  ? `ঢাকায় ${formatTaka(site.deliveryChargeInside)} · বাইরে ${formatTaka(site.deliveryChargeOutside)}`
+                  : `${formatTaka(site.deliveryChargeInside)} in Dhaka · ${formatTaka(site.deliveryChargeOutside)} outside`}
+              </span>
+              {' · '}
+              <span className="whitespace-nowrap">
+                {lang === 'bn'
+                  ? `${formatTaka(effectiveFreeMin(site))}-র উপরে ফ্রি ডেলিভারি`
+                  : `Free delivery over ${formatTaka(effectiveFreeMin(site))}`}
               </span>
             </p>
           </div>
@@ -1251,28 +1252,33 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
           <div>
             <h3 className="text-base font-medium">{t.footerFollow}</h3>
             {/* Follow Us — Facebook, Instagram, TikTok, YouTube, X, Threads.
-                The URLs come from admin Settings (siteSettings); the TikTok,
-                YouTube, X and Threads icons show ONLY when a real URL is set
-                there — never a guessed handle. */}
+                The URLs come from admin Settings (siteSettings); EVERY icon
+                shows ONLY when a real URL is set there — never a guessed
+                handle and never an empty href (Batch A/B removed the
+                hardcoded fallbacks, so an unset URL renders no icon). */}
             <div className="mt-4 flex flex-wrap gap-3">
-              <a
-                href={site.facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Facebook"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
-              >
-                <Facebook className="h-5 w-5 text-[#f0f2ed]/70" />
-              </a>
-              <a
-                href={site.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Instagram"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
-              >
-                <Instagram className="h-5 w-5 text-[#f0f2ed]/70" />
-              </a>
+              {site.facebookUrl && (
+                <a
+                  href={site.facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+                >
+                  <Facebook className="h-5 w-5 text-[#f0f2ed]/70" />
+                </a>
+              )}
+              {site.instagramUrl && (
+                <a
+                  href={site.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+                >
+                  <Instagram className="h-5 w-5 text-[#f0f2ed]/70" />
+                </a>
+              )}
               {site.tiktokUrl && (
                 <a
                   href={site.tiktokUrl}
