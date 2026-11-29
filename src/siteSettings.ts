@@ -31,6 +31,12 @@ export interface SiteSettings {
   contactPhone: string; // display form, e.g. 01840-385567
   contactEmail: string;
   shopAddress: string;
+  // Social profile URLs, set in admin Settings (Settings > contact/social).
+  // facebookUrl/instagramUrl fall back to the known profiles; tiktokUrl has
+  // NO fallback — the footer TikTok icon shows only when a real URL is set.
+  facebookUrl: string;
+  instagramUrl: string;
+  tiktokUrl: string; // '' = no TikTok icon in the footer
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -53,9 +59,13 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   contactPhone: '01840-385567',
   contactEmail: 'neylilife@gmail.com',
   shopAddress: 'Mohammadpur, Dhaka 1207',
+  facebookUrl: 'https://www.facebook.com/neylilife',
+  instagramUrl: 'https://www.instagram.com/neyliilife',
+  tiktokUrl: '',
 };
 
-export const SETTINGS_URL = 'https://nelly-life.onrender.com/api/settings';
+export const RENDER_ORIGIN = 'https://nelly-life.onrender.com';
+export const SETTINGS_URL = `${RENDER_ORIGIN}/api/settings`;
 const CACHE_KEY = 'neyli-site-settings';
 const FETCH_TIMEOUT_MS = 2500;
 
@@ -72,7 +82,7 @@ const FETCH_TIMEOUT_MS = 2500;
 //   genuinely awake by the time anyone needs it. Customer links never depend
 //   on it: the page renders from built-in defaults even while Render sleeps.
 export const VERCEL_URL = 'https://nelly-life-six.vercel.app/';
-export const RENDER_HEALTH_URL = 'https://nelly-life.onrender.com/api/health';
+export const RENDER_HEALTH_URL = `${RENDER_ORIGIN}/api/health`;
 function wakeBackends(): void {
   try {
     fetch(VERCEL_URL, { mode: 'no-cors', keepalive: true, cache: 'no-store' }).catch(() => {});
@@ -130,6 +140,11 @@ export function sanitizeSettings(raw: unknown): SiteSettings {
     contactPhone: text('contactPhone', d.contactPhone),
     contactEmail: text('contactEmail', d.contactEmail),
     shopAddress: text('shopAddress', d.shopAddress),
+    // Social links come from the admin Settings; a bad/placeholder value
+    // falls back to the known profile (FB/IG) or hides the icon (TikTok).
+    facebookUrl: isRealUrl(r.facebookUrl) ? (r.facebookUrl as string).trim() : d.facebookUrl,
+    instagramUrl: isRealUrl(r.instagramUrl) ? (r.instagramUrl as string).trim() : d.instagramUrl,
+    tiktokUrl: isRealUrl(r.tiktokUrl) ? (r.tiktokUrl as string).trim() : '',
   };
 }
 
