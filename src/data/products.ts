@@ -18,6 +18,13 @@ export interface Product {
   category: string;
   categoryBn: string;
   price: number;
+  /* Optional sale price. When set (and lower than price) the card shows
+     the sale price + strikethrough old price + % OFF badge. Leave unset
+     unless a real discount exists — never invent a discount price. */
+  discountPrice?: number;
+  /* Optional card badge: 'new' shows a small NEW pill, 'sale' is used
+     together with discountPrice. Leave unset for a plain card. */
+  badge?: 'new' | 'sale';
   fabric: string;
   fabricBn: string;
   detail: string;
@@ -30,6 +37,11 @@ export interface Product {
 
 export const FACEBOOK_URL = 'https://www.facebook.com/neylilife';
 
+/* Free-delivery threshold in taka. Shown on the gateway trust strip as
+   "৳1,300-র উপরে ফ্রি ডেলিভারি". Change this ONE number to change the
+   threshold everywhere — Jaber picks the final value. */
+export const FREE_DELIVERY_MIN = 1300;
+
 export const PRODUCTS: Product[] = [
   {
     id: 1,
@@ -39,6 +51,7 @@ export const PRODUCTS: Product[] = [
     category: 'Essential Tee',
     categoryBn: 'এসেনশিয়াল টি',
     price: 1250,
+    badge: 'new',
     fabric: '100% Combed Cotton · 180 GSM',
     fabricBn: '১০০% কম্বড কটন · ১৮০ জিএসএম',
     detail:
@@ -58,6 +71,7 @@ export const PRODUCTS: Product[] = [
     category: 'Casual Shirts',
     categoryBn: 'ক্যাজুয়াল শার্ট',
     price: 1850,
+    badge: 'new',
     fabric: '100% Linen',
     fabricBn: '১০০% লিনেন',
     detail:
