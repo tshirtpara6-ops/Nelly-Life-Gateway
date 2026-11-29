@@ -1,9 +1,11 @@
 export type Lang = 'bn' | 'en';
 
-/* Gateway strings only. No WhatsApp, Messenger, cart, checkout or order
-   text lives here on purpose: orders never go through WhatsApp — every
-   action on the Cloudflare gateway sends the visitor to the full site,
-   where the website's own checkout takes the order. */
+/* Gateway strings only. No cart, checkout or order text lives here on
+   purpose: orders never go through WhatsApp — every action on the
+   Cloudflare gateway sends the visitor to the full site, where the
+   website's own checkout takes the order. The ONE WhatsApp string
+   (footerWhatsappUs) is a contact/help link in the footer Customer
+   Service column only, never an order button. */
 export const STRINGS: Record<Lang, Record<string, string>> = {
   bn: {
     home: 'হোম',
@@ -36,6 +38,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     footerSecurePayment: '১০০% নিরাপদ পেমেন্ট',
     footerHelp: 'সহায়তা',
     footerContactUs: 'যোগাযোগ করুন',
+    footerWhatsappUs: 'WhatsApp-এ মেসেজ করুন',
     footerRights: '© ২০২৬ Neyli Life। সর্বস্বত্ব সংরক্ষিত। বাংলাদেশে তৈরি।',
     footerLang: 'ভাষা',
     newBadge: 'নতুন',
@@ -79,6 +82,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     footerSecurePayment: '100% Secure Payment',
     footerHelp: 'Help',
     footerContactUs: 'Contact Us',
+    footerWhatsappUs: 'Message us on WhatsApp',
     footerRights: '© 2026 Neyli Life. All rights reserved. Made in Bangladesh.',
     footerLang: 'Language',
     newBadge: 'NEW',
