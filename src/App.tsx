@@ -891,19 +891,23 @@ function HomeSectionBlock({
   ).slice(0, section.hero ? 6 : 10);
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-3 sm:px-6 md:py-4">
+      {/* Thin eyebrow label only (Jaber, 2026-11-29: the thin TOPWEAR /
+          BOTTOMWEAR line is beautiful — keep it, sitting in the gap).
+          The big section title moved ONTO the hero image (bottom,
+          small, light — FabriLife screenshot); a section with no hero
+          keeps its name here, small. */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ea580c] dark:text-[#f97316]">
             {section.eyebrow}
           </p>
-          {/* Section title is a link to the shop (Jaber): tapping a title must
-              take the customer where they can buy, same as "View More". */}
-          <h2 className="mt-2 font-display text-3xl font-medium text-[#161a1d] dark:text-[#f0f2ed] sm:text-4xl">
-            <a href={vercelShop} className="transition-colors hover:text-[#056dc4] dark:hover:text-[#0c96fe]">
-              {section.title}
-            </a>
-          </h2>
-          {section.sub && <p className="mt-2 text-sm text-[#636b73] dark:text-[#9aa0a6]">{section.sub}</p>}
+          {!section.hero && (
+            <h2 className="mt-1 text-base font-semibold text-[#161a1d] dark:text-[#f0f2ed]">
+              <a href={vercelShop} className="transition-colors hover:text-[#056dc4] dark:hover:text-[#0c96fe]">
+                {section.title}
+              </a>
+            </h2>
+          )}
         </div>
       </div>
       {/* 5-column grid (Jaber, from her screenshots): the big hero takes 2
@@ -918,20 +922,20 @@ function HomeSectionBlock({
           card, keeping the same 2px clearance under the pill. */}
       <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         {/* Big hero card: the section's featured product's photo, shown
-            big and SQUARE — nothing written on it at all (no name, no
-            price, no section label; Jaber, 2026-11-29). Spans 2 rows.
-            The wrapper is the grid item (relative) so that a hero-only
-            section's View More can anchor directly under the hero card,
+            big and SQUARE. No product name and no price on it — only the
+            SECTION name, small and light at the bottom-left (Jaber,
+            2026-11-29, FabriLife screenshot). Spans 2 rows. The wrapper
+            is the grid item (relative) so that a hero-only section's
+            View More can anchor directly under the hero card,
             right-aligned with the hero's right edge — never floating in
             empty section space (live check, 2026-11-29). */}
         {section.hero && (
         <div className="relative col-span-2 lg:row-span-2">
-          {/* Pure clean hero image — NOTHING written on it: no name, no
-              price, not even the section label (Jaber, 2026-11-29). The
-              photo is the section's featured product, square on every
-              screen, full photo visible, never cropped. NEW badge stays —
-              that is not a name or a price. Clicking goes to that
-              product's page. */}
+          {/* Clean hero image: the photo is the section's featured
+              product, square on every screen, full photo visible, never
+              cropped. NEW badge stays — that is not a name or a price.
+              Clicking the photo goes to that product's page; the section
+              name at the bottom-left is its own link to the shop. */}
           <a
             href={vercelProduct(hero.slug)}
             className="group relative block overflow-hidden rounded-md border border-[#dfe3e8] bg-[#ffffff] shadow-sm transition-all duration-200 group-hover:border-[#0c63e5] group-hover:shadow-[0_12px_28px_rgba(11,42,74,0.14)] dark:border-[#2e3237] dark:bg-[#1d1f24] dark:group-hover:border-[#0c96fe] dark:group-hover:shadow-[0_12px_28px_rgba(0,0,0,0.4)]"
@@ -948,6 +952,16 @@ function HomeSectionBlock({
                 {t.newBadge}
               </span>
             )}
+            {/* Bottom fade so the section name reads on any photo. */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 to-transparent" />
+          </a>
+          {/* Section name ON the hero image — bottom-left, small and
+              light (Jaber, 2026-11-29). Tapping it opens the shop. */}
+          <a
+            href={vercelShop}
+            className="absolute bottom-3 left-3 z-10 max-w-[85%] truncate text-sm font-medium text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-opacity hover:opacity-85 sm:text-base"
+          >
+            {section.title}
           </a>
           {/* Hero-only section (no thumbs): View More sits directly under
               the hero card, right-aligned with the hero's right edge —
