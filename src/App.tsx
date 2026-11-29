@@ -108,6 +108,11 @@ export default function App() {
         <Hero t={t} lang={lang} site={site} />
         <TrustStrip t={t} lang={lang} />
         <HomeSections t={t} lang={lang} site={site} />
+        {/* Bottom breathing room (live check, 2026-11-29): the last
+            section's "আরো দেখুন" button hangs -bottom-12 below the last
+            card — without this the white button lands on the dark footer
+            and looks misplaced. */}
+        <div aria-hidden="true" className="h-12" />
       </main>
       <Footer t={t} lang={lang} site={site} />
     </div>
@@ -1226,10 +1231,16 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
               )}
             </form>
             <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-relaxed text-[#f0f2ed]/60">
-              {t.trustDelivery} ·{' '}
-              {lang === 'bn'
-                ? `${formatTaka(FREE_DELIVERY_MIN)}-র উপরে ফ্রি ডেলিভারি`
-                : `Free delivery over ${formatTaka(FREE_DELIVERY_MIN)}`}
+              {/* Each phrase stays whole (live check, 2026-11-29): the line
+                  used to break mid-phrase and leave "ডেলিভারি" alone on
+                  the second line — now it breaks only at the "·". */}
+              <span className="whitespace-nowrap">{t.trustDelivery}</span>
+              {' · '}
+              <span className="whitespace-nowrap">
+                {lang === 'bn'
+                  ? `${formatTaka(FREE_DELIVERY_MIN)}-র উপরে ফ্রি ডেলিভারি`
+                  : `Free delivery over ${formatTaka(FREE_DELIVERY_MIN)}`}
+              </span>
             </p>
           </div>
 
