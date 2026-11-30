@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { STRINGS, type Lang } from './i18n';
 import { useTheme } from './useTheme';
-import { useSiteSettings, RENDER_ORIGIN, VERCEL_URL, type SiteSettings } from './siteSettings';
+import { useSiteSettings, RENDER_ORIGIN, VERCEL_URL, withPreviewUrl, type SiteSettings } from './siteSettings';
 import {
   FREE_DELIVERY_MIN,
   formatTaka,
@@ -53,18 +53,29 @@ const WORDMARK = './assets/aistudio/nylilifebg_for_light_b_7d91a838.svg';
 // unchanged, so it reads on the dark footer with NO chip and NO filter.
 const WORDMARK_DARK = './assets/aistudio/nylilife_for_dark_footer.svg';
 
-const vercelShop = `${VERCEL_URL}#/shop`;
-const vercelProduct = (slug: string) => `${VERCEL_URL}#/product/${slug}`;
+const vercelShop = () => withPreviewUrl(`${VERCEL_URL}#/shop`);
+const vercelProduct = (slug: string) => withPreviewUrl(`${VERCEL_URL}#/product/${slug}`);
+const vercelShopCategory = (category: string) =>
+  withPreviewUrl(`${VERCEL_URL}#/shop/category/${encodeURIComponent(category)}`);
+const vercelShopAudience = (aud: string) => withPreviewUrl(`${VERCEL_URL}#/shop/audience/${aud}`);
+const vercelPage = (route: string) => withPreviewUrl(`${VERCEL_URL}#/${route}`);
+// Cross-origin links (above) are functions, not constants, because the
+// preview token can be primed AFTER module load — a module-level
+// constant would freeze the no-token URL. Every outbound shop link
+// carries ?preview= while preview is active in this browser (Rule 10),
+// so Jaber's browser stays in preview across origins; without a token
+// the URLs are byte-identical to before.
 
-/* Visible product list — the 5 REAL products plus the demo catalogue,
-   filtered by the site settings (siteSettings.ts): a demo shows ONLY
-   when showDemo is true AND its demoId is NOT in hiddenDemoIds. Real
-   products are never filtered. Demos are appended AFTER the real
-   products, in catalog order, so every section lists real first. */
+/* Visible product list — MODE-EXCLUSIVE (Jaber, 2026-11-30):
+   Developer Mode ON → ONLY demo content (the 5 built-in demo
+   products + the demo catalogue); real products are HIDDEN, not
+   converted to demo. OFF → ONLY real products; every demo is hidden
+   everywhere. There is no per-item hide anymore — hiddenDemoIds is
+   gone. Demos keep catalogue order (built-ins first, then fillers). */
 export function visibleProducts(site: SiteSettings): Product[] {
-  if (!site.showDemo) return PRODUCTS;
-  const hidden = new Set(site.hiddenDemoIds);
-  return [...PRODUCTS, ...DEMO_PRODUCTS.filter((p) => p.demoId === undefined || !hidden.has(p.demoId))];
+  const demos = [...PRODUCTS.filter((p) => p.demo), ...DEMO_PRODUCTS];
+  if (site.developerMode) return demos;
+  return PRODUCTS.filter((p) => !p.demo);
 }
 
 export default function App() {
@@ -90,7 +101,10 @@ export default function App() {
       className="flex min-h-screen flex-col bg-[#f4f5f2] text-[#161a1d] dark:bg-[#161a1d] dark:text-[#f0f2ed]"
     >
       {announcement && (
-        <p className="bg-[#161a1d] px-4 py-2 text-center text-xs font-semibold tracking-wide text-white dark:bg-black dark:text-[#f0f2ed]">
+        // P3-21: truncate — a long announcement used to wrap full-width and
+        // push the header down; the 120-char cap lives on the Settings
+        // inputs (AdminSettingsTab), this is the render-side guard.
+        <p className="truncate bg-[#161a1d] px-4 py-2 text-center text-xs font-semibold tracking-wide text-white dark:bg-black dark:text-[#f0f2ed]">
           {announcement}
         </p>
       )}
@@ -192,7 +206,7 @@ function Header({
   const categoryLink = (p: Product): MegaLink => ({
     // The shop reads #/shop/category/<name> (its parseHash); until the
     // shop restore lands, this degrades to the plain shop listing.
-    href: `${VERCEL_URL}#/shop/category/${encodeURIComponent(p.category)}`,
+    href: vercelShopCategory(p.category),
     label: lang === 'bn' ? p.categoryBn : p.category,
   });
   const distinctCategoryLinks = (ps: Product[]): MegaLink[] => {
@@ -258,9 +272,10 @@ function Header({
   };
   const audLabel = (aud: TopAudience) =>
     aud === 'men' ? t.audMen : aud === 'women' ? t.audWomen : aud === 'teens' ? t.audTeens : t.audKids;
-  // The menu works off the VISIBLE list (real + allowed demos). Demos
-  // share the real categories and carry no audience, so the columns and
-  // the audience items are unchanged by them — only New Arrivals grows,
+  // The menu works off the VISIBLE list (mode-exclusive: demos while
+  // Developer Mode is ON, real products while OFF). Demos share the
+  // real categories and carry no audience, so the columns and the
+  // audience items are unchanged by them — only New Arrivals grows,
   // and it is CAPPED AT 4 (2x2) so the panel never grows to 10 thumbs.
   const allProducts = visibleProducts(site);
   const newArrivals = allProducts.filter((p) => p.badge === 'new').slice(0, 4);
@@ -272,7 +287,7 @@ function Header({
         ? {
             columns: groupColumns(allProducts),
             newArrivals,
-            viewAllHref: vercelShop,
+            viewAllHref: vercelShop(),
             viewAllLabel: t.viewAll,
           }
         : {
@@ -283,7 +298,7 @@ function Header({
             newArrivals: productsOfAudience(allProducts, menuOpen)
               .filter((p) => p.badge === 'new')
               .slice(0, 4),
-            viewAllHref: `${VERCEL_URL}#/shop/audience/${menuOpen}`,
+            viewAllHref: vercelShopAudience(menuOpen),
             viewAllLabel: `${t.viewAll} ${audLabel(menuOpen)}`,
           };
   useEffect(() => {
@@ -343,7 +358,7 @@ function Header({
               CLICKING Shop goes to the shop page. The panel lives below. */}
           <div onMouseEnter={() => openMenu('shop')} onMouseLeave={scheduleClose}>
             <a
-              href={vercelShop}
+              href={vercelShop()}
               aria-haspopup="true"
               aria-expanded={menuOpen === 'shop'}
               className={`inline-flex cursor-pointer items-center gap-1 ${pillLink} ${
@@ -361,7 +376,7 @@ function Header({
           {presentAudiences(allProducts).map((aud) => (
             <div key={aud} onMouseEnter={() => openMenu(aud)} onMouseLeave={scheduleClose}>
               <a
-                href={`${VERCEL_URL}#/shop/audience/${aud}`}
+                href={vercelShopAudience(aud)}
                 aria-haspopup="true"
                 aria-expanded={menuOpen === aud}
                 className={`inline-flex cursor-pointer items-center gap-1 ${pillLink} ${
@@ -528,21 +543,33 @@ function Header({
             >
               {t.home}
             </a>
-            {/* Mobile: Shop works by tap — expands the same FabriLife
-                content inline: the 3 link columns stacked, then NEW
-                ARRIVALS photos, then the View-all link. */}
-            <button
-              type="button"
-              onClick={() => setMobileCat((v) => !v)}
-              aria-expanded={mobileCat}
-              className="flex h-11 cursor-pointer items-center justify-between rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
-            >
-              <span>{t.shop}</span>
-              <ChevronDown
-                size={16}
-                className={`transition-transform duration-200 ${mobileCat ? 'rotate-180' : ''}`}
-              />
-            </button>
+            {/* Mobile: tapping the "Shop" label navigates straight to the
+                Vercel shop (same as desktop); only the chevron expands
+                the category list inline. The old whole-row button only
+                expanded and never navigated, so the first tap on mobile
+                went nowhere — the likely cause of "links don't take me
+                to the shop". */}
+            <div className="flex h-11 items-center justify-between rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]">
+              <a
+                href={vercelShop()}
+                onClick={() => setMobileNav(false)}
+                className="flex flex-1 items-center self-stretch"
+              >
+                {t.shop}
+              </a>
+              <button
+                type="button"
+                onClick={() => setMobileCat((v) => !v)}
+                aria-expanded={mobileCat}
+                aria-label={t.shop}
+                className="-mr-2 flex h-11 w-8 cursor-pointer items-center justify-center"
+              >
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform duration-200 ${mobileCat ? 'rotate-180' : ''}`}
+                />
+              </button>
+            </div>
             {mobileCat && (
               <div className="mb-1 ml-3 space-y-4 border-l-2 border-[#dfe3e8] pl-3 dark:border-[#2e3237]">
                 {groupColumns(allProducts).map((g) => (
@@ -591,7 +618,7 @@ function Header({
                   </div>
                 </div>
                 <a
-                  href={vercelShop}
+                  href={vercelShop()}
                   onClick={() => setMobileNav(false)}
                   className="inline-flex items-center gap-1 px-2 py-2 text-xs font-semibold text-[#ea580c] dark:text-[#f97316]"
                 >
@@ -604,7 +631,7 @@ function Header({
             {presentAudiences(allProducts).map((aud) => (
               <a
                 key={aud}
-                href={`${VERCEL_URL}#/shop/audience/${aud}`}
+                href={vercelShopAudience(aud)}
                 onClick={() => setMobileNav(false)}
                 className="flex h-11 items-center rounded-md border border-transparent px-3 text-sm font-medium text-[#3d444a] transition-colors hover:bg-[#eff2f5] hover:text-[#161a1d] dark:text-[#c9cdc4] dark:hover:bg-[#26292e] dark:hover:text-[#f0f2ed]"
               >
@@ -633,11 +660,12 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
   // HERO IMAGE PRIORITY: (1) the URL Jaber uploads in admin Settings
   // (সাইট ডিজাইন → হিরোর বড় ছবি, Cloudinary) — her own image ALWAYS
   // wins; (2) the demo hero banner (DEMO_HERO_BANNER, bundled with the
-  // demo catalogue) while showDemo is on, so the page looks finished
-  // before she sets her own image; (3) the plain navy brand block when
-  // showDemo is off and no image is set — never a broken image.
+  // demo catalogue) while Developer Mode is ON, so the page looks
+  // finished before she sets her own image; (3) the plain navy brand
+  // block when Developer Mode is OFF and no image is set — never a
+  // broken image.
   // The button label comes from Settings too. Both buttons open Vercel.
-  const heroImg = site.heroImageUrl || (site.showDemo ? DEMO_HERO_BANNER : '');
+  const heroImg = site.heroImageUrl || (site.developerMode ? DEMO_HERO_BANNER : '');
   const button = lang === 'bn' ? site.heroButtonBn : site.heroButtonEn;
   return (
     <section className="relative">
@@ -645,7 +673,7 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
           photo must take the customer where they can buy — the shop listing,
           from where one tap opens any product's purchase form. The hero is
           not one specific product, so it cannot point at a single form. */}
-      <a href={vercelShop} aria-label={t.shop} className="block">
+      <a href={vercelShop()} aria-label={t.shop} className="block">
         {heroImg ? (
           <img
             src={heroImg}
@@ -671,13 +699,13 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
       {/* Small Apple-style pill buttons, centred at the bottom — quiet, not bold. */}
       <div className="absolute inset-x-0 bottom-5 flex flex-wrap items-center justify-center gap-2 px-4">
         <a
-          href={vercelShop}
+          href={vercelShop()}
           className="inline-flex min-h-9 items-center justify-center rounded-full bg-[#161a1d]/90 px-5 text-xs font-semibold tracking-[0.12em] text-white backdrop-blur transition-colors hover:bg-[#161a1d] dark:bg-black/85 dark:hover:bg-black"
         >
           {button}
         </a>
         <a
-          href={VERCEL_URL}
+          href={withPreviewUrl(VERCEL_URL)}
           className="inline-flex min-h-9 items-center justify-center rounded-full bg-white/90 px-5 text-xs font-semibold tracking-[0.12em] text-[#161a1d] backdrop-blur transition-colors hover:bg-white dark:bg-[#f0f2ed]/90 dark:text-[#161a1d] dark:hover:bg-[#f0f2ed]"
         >
           {t.viewCollection}
@@ -747,13 +775,13 @@ function TrustStrip({ t, lang, freeMin }: { t: Record<string, string>; lang: Lan
    edge (no name, no badges on the card).
    NOTE: the product list is still the built-in static list in this build
    — the live link (admin products → gateway) is a planned next phase.
-   v6.5 (demo catalogue): sections are STILL determined by the REAL
-   products only — a group with only demos renders no section — but each
-   section is FILLED with the visible demos after the real products
-   (real first, demos in catalog order). New Arrivals: up to 10 thumbs
-   (2 real new + 8 demo new), no hero. Hero sections: hero + up to 6
-   thumbs. The section hero is ALWAYS a real product (first real
-   featured, else first real) — never a demo. */
+   v6.5 (demo catalogue, superseded 2026-11-30 by Developer Mode):
+   sections are now determined by the VISIBLE products only —
+   MODE-EXCLUSIVE: demos while Developer Mode is ON, real products
+   while OFF. New Arrivals: up to 10 thumbs, no hero. Hero sections:
+   hero + up to 6 thumbs. The section hero is the first visible
+   featured product, else the first visible product — a demo in dev
+   mode, real in live mode. */
 
 const GROUP_ORDER = ['topwear', 'bottomwear', 'traditional'];
 
@@ -771,43 +799,40 @@ interface HomeSection {
 function buildHomeSections(t: Record<string, string>, lang: Lang, site: SiteSettings): HomeSection[] {
   const sections: HomeSection[] = [];
 
-  // Visible demos, in catalog order (showDemo + hiddenDemoIds already
-  // applied by visibleProducts). Sections are decided by REAL products
-  // only; demos only FILL a section that already exists, real first.
-  const demos = visibleProducts(site).filter((p) => p.demo);
+  // MODE-EXCLUSIVE (Jaber, 2026-11-30): sections derive from the
+  // VISIBLE products only — demos while Developer Mode is ON, real
+  // products while OFF. No real/demo split here anymore: in dev ON the
+  // demos ARE the catalogue; in dev OFF they are hidden and sections
+  // come from real products only. Zero visible products → zero
+  // sections (the gateway's honest empty state: a group with no
+  // products renders nothing).
+  const visible = visibleProducts(site);
 
-  // 1) New Arrivals — the NEW-badge products (admin "নতুন আগমন" flag later).
-  // No hero here: just the thumbs, two lines, capped at 10 total
-  // (2 real new + 8 demo new).
-  const newArrivals = [
-    ...PRODUCTS.filter((p) => p.badge === 'new'),
-    ...demos.filter((p) => p.badge === 'new'),
-  ].slice(0, 10);
+  // 1) New Arrivals — the NEW-badge products. No hero here: just the
+  // thumbs, two lines, capped at 10 total.
+  const newArrivals = visible.filter((p) => p.badge === 'new').slice(0, 10);
   if (newArrivals.length > 0) {
     sections.push({ key: 'new', eyebrow: 'NEW', title: t.megaNewArrivals, products: newArrivals, hero: false });
   }
 
-  // 2) Featured — the products flagged featured (admin Featured checkbox).
-  // Exists only when a REAL product is featured; demo featured products
-  // fill the thumbs after the real ones.
-  const featured = PRODUCTS.filter((p) => p.featured);
+  // 2) Featured — the products flagged featured.
+  const featured = visible.filter((p) => p.featured);
   if (featured.length > 0) {
     sections.push({
       key: 'featured',
       eyebrow: t.featuredLabel,
       title: t.featured,
       sub: t.featuredSub,
-      products: [...featured, ...demos.filter((p) => p.featured)],
+      products: featured,
       hero: true,
     });
   }
 
-  // 3) One section per REAL product group, in GROUP_ORDER, then any new
-  // group in the order it first appears in the data. Zero REAL products
-  // → no section, even if demos exist for that group. Demos of the same
-  // group fill the thumbs after the real products.
+  // 3) One section per visible product group, in GROUP_ORDER, then any
+  // new group in the order it first appears in the data. Zero visible
+  // products → no section.
   const byGroup = new Map<string, Product[]>();
-  for (const p of PRODUCTS) {
+  for (const p of visible) {
     const list = byGroup.get(p.group) ?? [];
     list.push(p);
     byGroup.set(p.group, list);
@@ -817,7 +842,7 @@ function buildHomeSections(t: Record<string, string>, lang: Lang, site: SiteSett
     ...[...byGroup.keys()].filter((g) => !GROUP_ORDER.includes(g)),
   ];
   for (const g of orderedGroups) {
-    const ps = [...byGroup.get(g)!, ...demos.filter((d) => d.group === g)];
+    const ps = byGroup.get(g)!;
     const first = ps[0];
     sections.push({
       key: `group-${g}`,
@@ -848,8 +873,8 @@ function buildHomeSections(t: Record<string, string>, lang: Lang, site: SiteSett
   // Teens / Kids) — appears automatically when the audience's first
   // product is added; an audience with no products renders NOTHING.
   // Teens is its own section, never inside Kids.
-  for (const aud of presentAudiences(PRODUCTS)) {
-    const ps = productsOfAudience(PRODUCTS, aud);
+  for (const aud of presentAudiences(visible)) {
+    const ps = productsOfAudience(visible, aud);
     if (ps.length === 0) continue;
     sections.push({
       key: `audience-${aud}`,
@@ -883,19 +908,17 @@ function HomeSectionBlock({
   t: Record<string, string>;
   lang: Lang;
 }) {
-  // Hero card = the section's MOST BEAUTIFUL REAL product: the first
-  // REAL product carrying the featured flag; if a category has no
-  // featured real product, fall back to its first REAL product (Jaber,
-  // 2026-11-29). A demo is NEVER the hero, even when it is featured.
+  // Hero card = the section's first VISIBLE product carrying the
+  // featured flag; if a section has no featured product, its first
+  // visible product (Jaber, 2026-11-29). Mode-exclusive: in dev mode
+  // that hero is a demo, in live mode it is real — the hero always
+  // comes from the visible list, never from a hidden product.
   // The hero is TAKEN FROM the products — never a separate/uploaded
   // image — and it never also appears in the thumbs. A 1-product
   // section is just its hero. Thumbs are capped so a filled section
   // stays at the v6.4 geometry: hero + up to 6 thumbs, New Arrivals
   // up to 10 thumbs (already capped when the section was built).
-  const hero =
-    section.products.find((p) => p.featured && !p.demo) ??
-    section.products.find((p) => !p.demo) ??
-    section.products[0];
+  const hero = section.products.find((p) => p.featured) ?? section.products[0];
   const thumbs = (
     section.hero ? section.products.filter((p) => p.slug !== hero.slug) : section.products
   ).slice(0, section.hero ? 6 : 10);
@@ -905,10 +928,10 @@ function HomeSectionBlock({
   const firstCategory = section.products[0]?.category;
   const sectionShopLink =
     section.key.startsWith('group-') && firstCategory
-      ? `${VERCEL_URL}#/shop/category/${encodeURIComponent(firstCategory)}`
+      ? vercelShopCategory(firstCategory)
       : section.key.startsWith('audience-')
-        ? `${VERCEL_URL}#/shop/audience/${section.key.slice('audience-'.length)}`
-        : vercelShop;
+        ? vercelShopAudience(section.key.slice('audience-'.length))
+        : vercelShop();
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-3 sm:px-6 md:py-4">
       {/* Thin eyebrow label only (Jaber, 2026-11-29: the thin TOPWEAR /
@@ -1124,7 +1147,7 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
             {/* Real link only: shop on Vercel. Track order + policies live
                 in the Help column, so all four columns weigh the same. */}
             <nav className="mt-5 space-y-2.5">
-              <a href={vercelShop} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={vercelShop()} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.shop}
               </a>
             </nav>
@@ -1363,19 +1386,19 @@ function Footer({ t, lang, site }: { t: Record<string, string>; lang: Lang; site
           <div>
             <h3 className="text-base font-medium">{t.footerHelp}</h3>
             <nav className="mt-4 space-y-2.5">
-              <a href={`${VERCEL_URL}#/track-order`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={vercelPage('track-order')} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerTrackOrder}
               </a>
-              <a href={`${VERCEL_URL}#/policy/shipping`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={vercelPage('policy/shipping')} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerShippingPolicy}
               </a>
-              <a href={`${VERCEL_URL}#/policy/returns`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={vercelPage('policy/returns')} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerReturnsPolicy}
               </a>
-              <a href={`${VERCEL_URL}#/policy/privacy`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={vercelPage('policy/privacy')} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerPrivacyPolicy}
               </a>
-              <a href={`${VERCEL_URL}#/policy/contact`} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
+              <a href={vercelPage('policy/contact')} className="block text-sm text-[#f0f2ed]/70 transition-colors hover:text-[#f97316]">
                 {t.footerContactUs}
               </a>
             </nav>
