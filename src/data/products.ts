@@ -28,12 +28,11 @@ export interface Product {
   /* Featured flag — drives the Featured section on the home page
      (same meaning as the admin panel's Featured checkbox). */
   featured?: boolean;
-  /* Demo display product (see data/demoProducts.ts) — fills out the
-     gateway home page while the real catalogue is small. Real products
-     never carry these fields. The word "demo" never appears on the
-     storefront; it is code-only, used for filtering (showDemo /
-     hiddenDemoIds in siteSettings.ts) and to keep demo products out of
-     the section heroes. */
+  /* Demo product (Jaber, 2026-11-30): ALL currently existing content
+     is demo — the 5 built-in products AND the demo fillers
+     (data/demoProducts.ts). The word "demo" never appears on the
+     storefront; it is code-only, used for the mode-exclusive filtering
+     (developerMode in siteSettings.ts). */
   demo?: boolean;
   demoId?: string;
   /* Section group for the home page sections (data-driven): products are
@@ -66,9 +65,12 @@ export interface Product {
 
 export const FACEBOOK_URL = 'https://www.facebook.com/neylilife';
 
-/* Free-delivery threshold in taka. Shown on the gateway trust strip as
-   "৳1,300-র উপরে ফ্রি ডেলিভারি". Change this ONE number to change the
-   threshold everywhere — Jaber picks the final value. */
+/* Free-delivery threshold in taka — the BUILT-IN DEFAULT / fallback.
+   The live value comes from admin Settings via SiteSettings.freeDeliveryMin
+   (siteSettings.ts, sanitized with this same 1300 default); App.tsx must
+   read site.freeDeliveryMin so a threshold change in admin reaches the
+   gateway trust strip + footer. Change this ONE number to change the
+   fallback everywhere — Jaber picks the final value. */
 export const FREE_DELIVERY_MIN = 1300;
 
 export const PRODUCTS: Product[] = [
@@ -82,6 +84,8 @@ export const PRODUCTS: Product[] = [
     price: 1250,
     badge: 'new',
     featured: true,
+    demo: true,
+    demoId: 'premium-combed-cotton-tee',
     group: 'topwear',
     fabric: '100% Combed Cotton · 180 GSM',
     fabricBn: '১০০% কম্বড কটন · ১৮০ জিএসএম',
@@ -104,6 +108,8 @@ export const PRODUCTS: Product[] = [
     price: 1850,
     badge: 'new',
     featured: true,
+    demo: true,
+    demoId: 'breathable-linen-casual-shirt',
     group: 'topwear',
     fabric: '100% Linen',
     fabricBn: '১০০% লিনেন',
@@ -125,6 +131,8 @@ export const PRODUCTS: Product[] = [
     categoryBn: 'নিটওয়্যার',
     price: 1450,
     featured: true,
+    demo: true,
+    demoId: 'classic-pique-cotton-polo',
     group: 'topwear',
     fabric: '100% Pique Cotton · 220 GSM',
     fabricBn: '১০০% পিকে কটন · ২২০ জিএসএম',
@@ -145,6 +153,8 @@ export const PRODUCTS: Product[] = [
     category: 'Trousers',
     categoryBn: 'ট্রাউজার',
     price: 1950,
+    demo: true,
+    demoId: 'comfort-stretch-chinos',
     group: 'bottomwear',
     fabric: '97% Cotton / 3% Spandex',
     fabricBn: '৯৭% কটন / ৩% স্প্যানডেক্স',
@@ -165,6 +175,8 @@ export const PRODUCTS: Product[] = [
     category: 'Panjabi',
     categoryBn: 'পাঞ্জাবি',
     price: 2450,
+    demo: true,
+    demoId: 'classic-cotton-panjabi',
     group: 'traditional',
     fabric: '100% Cotton',
     fabricBn: '১০০% কটন',
