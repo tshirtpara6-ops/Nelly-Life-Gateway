@@ -3,7 +3,8 @@
 // its database; the public site fetches them from /api/settings.
 //
 // FALLBACK FIRST: the page renders instantly from DEFAULT_SITE_SETTINGS.
-// The fetch runs in the background with a short timeout (Render free sleeps),
+// The fetch runs in the background with a short timeout (Render free sleeps)
+// and one retry a few seconds later (see FETCH_RETRY_DELAY_MS below),
 // and only replaces a value when the fetched value is real — placeholder
 // values from the admin database (e.g. "01XXXXXXXXX", "support@example.com",
 // "+880 1XXX-XXXXXX") are ignored so they can never leak onto the site.
@@ -32,11 +33,13 @@ export interface SiteSettings {
   contactEmail: string;
   shopAddress: string;
   // Delivery — settings-driven; fallbacks are the verified 80/130
-  // (live Render /api/settings, verified 2026-11-29). The gateway shows
-  // the free-delivery threshold from FREE_DELIVERY_MIN in data/products.ts;
-  // these fees are the inside/outside Dhaka charges the shop displays.
+  // (live Render /api/settings, verified 2026-11-29). freeDeliveryMin
+  // is the free-delivery threshold the gateway promises (trust strip +
+  // footer); it comes from admin Settings too, with FREE_DELIVERY_MIN
+  // in data/products.ts as the built-in default (1300).
   deliveryChargeInside: number;
   deliveryChargeOutside: number;
+  freeDeliveryMin: number;
   // Social profile URLs, set in admin Settings (Settings > contact/social).
   // NO fallbacks — every icon shows only when a real URL is set there
   // (empty = icon hidden), same as TikTok/YouTube/X/Threads. Never link
@@ -48,14 +51,24 @@ export interface SiteSettings {
   youtubeUrl: string; // '' = no YouTube icon in the footer
   twitterUrl: string; // '' = no X icon in the footer
   threadsUrl: string; // '' = no Threads icon in the footer
-  // Demo display products (see data/demoProducts.ts): showDemo is the
-  // master switch (default true — the home page is filled out with the
-  // demo catalogue until Jaber turns it off in admin Settings), and
-  // hiddenDemoIds hides individual demos by demoId (e.g. when a real
-  // product replaces one). Both are admin-set; until the admin sends
-  // them, the defaults below apply.
-  showDemo: boolean;
-  hiddenDemoIds: string[];
+  // Developer Mode (Jaber, 2026-11-30) — the single master switch.
+  // MODE-EXCLUSIVE: ON = development: the gateway shows ONLY demo
+  // content (the 5 built-in demo products + the demo catalogue); real
+  // products are HIDDEN, not converted to demo. OFF = live: ONLY real
+  // products show, demos hidden everywhere. There is NO per-item hide
+  // anymore — hiddenDemoIds is gone.
+  // BROWSER-LOCAL (Rule 10, 2026-11-30): the mode lives ONLY in
+  // Jaber's admin-logged-in browser, via a server-issued preview
+  // token (see PREVIEW_TOKEN_KEY below) — NEVER a global server
+  // switch. The built-in default is OFF (fail closed): developerMode
+  // turns true ONLY from a fresh token-validated fetch.
+  // showDemo is the server's old name for the same value — kept as an
+  // alias on the way OUT (always = developerMode). It is NEVER read
+  // as an input that can turn the mode on: the live server still
+  // returns showDemo:true globally, so only the token-gated
+  // developerMode flag counts.
+  developerMode: boolean;
+  showDemo: boolean; // alias of developerMode — always the same value
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -80,20 +93,111 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   shopAddress: 'Mohammadpur, Dhaka 1207',
   deliveryChargeInside: 80,
   deliveryChargeOutside: 130,
+  freeDeliveryMin: 1300,
   facebookUrl: '',
   instagramUrl: '',
   tiktokUrl: '',
   youtubeUrl: '',
   twitterUrl: '',
   threadsUrl: '',
-  showDemo: true,
-  hiddenDemoIds: [],
+  developerMode: false,
+  showDemo: false,
 };
 
 export const RENDER_ORIGIN = 'https://nelly-life.onrender.com';
 export const SETTINGS_URL = `${RENDER_ORIGIN}/api/settings`;
 const CACHE_KEY = 'neyli-site-settings';
 const FETCH_TIMEOUT_MS = 2500;
+
+// PREVIEW TOKEN — Developer Mode is BROWSER-LOCAL (Rule 10, Jaber
+// 2026-11-30): the mode lives ONLY in Jaber's admin-logged-in browser.
+// The server issues a 64-char hex token; this browser stores it in
+// localStorage (separately on each origin) and sends it as ?preview=
+// on the settings fetch. The server returns developerMode:true ONLY
+// when the token is valid (exists, not revoked, not expired);
+// otherwise it returns false. The public /api/settings NEVER returns
+// true without a valid token — demos must NEVER leak to customers.
+// The token itself is inert without server validation, so storing it
+// is safe; it is what makes preview survive refresh / back-forward /
+// deep links in her browser.
+export const PREVIEW_TOKEN_KEY = 'neyli-preview-token';
+const PREVIEW_TOKEN_RE = /^[0-9a-f]{64}$/i;
+
+/** The stored preview token, or null when none is stored (or the
+    stored value is malformed — a malformed value counts as absent). */
+export function getPreviewToken(): string | null {
+  try {
+    const v = localStorage.getItem(PREVIEW_TOKEN_KEY);
+    return v && PREVIEW_TOKEN_RE.test(v.trim()) ? v.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Store a preview token (64-char hex only). Returns false and stores
+    nothing when the value is malformed. */
+export function storePreviewToken(token: string): boolean {
+  if (!PREVIEW_TOKEN_RE.test(token.trim())) return false;
+  try {
+    localStorage.setItem(PREVIEW_TOKEN_KEY, token.trim());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Drop the stored preview token (self-healing: the server said the
+    token is revoked/expired). */
+export function clearPreviewToken(): void {
+  try {
+    localStorage.removeItem(PREVIEW_TOKEN_KEY);
+  } catch {
+    // storage unavailable — nothing to clear
+  }
+}
+
+/** Prime the preview token from ?preview= in the URL (the admin shares
+    a preview link with Jaber): store it, then IMMEDIATELY strip it
+    from the address bar via history.replaceState, so it cannot be
+    copied from the URL afterwards. Other query params and the hash
+    are preserved. Returns the token when one was primed, else null.
+    Safe to call with no window (no-op). */
+export function primePreviewTokenFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const url = new URL(window.location.href);
+    const param = url.searchParams.get('preview');
+    if (!param) return null;
+    const ok = storePreviewToken(param);
+    url.searchParams.delete('preview');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    return ok ? param.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Append ?preview=<stored token> to a URL (inserted before any #
+    fragment), for cross-origin links (shop ↔ gateway) so preview
+    survives the hop. Returns the URL unchanged when no token is
+    stored — customers' links never carry a token. */
+export function withPreviewUrl(rawUrl: string): string {
+  const token = getPreviewToken();
+  if (!token) return rawUrl;
+  const hashIdx = rawUrl.indexOf('#');
+  const base = hashIdx === -1 ? rawUrl : rawUrl.slice(0, hashIdx);
+  const hash = hashIdx === -1 ? '' : rawUrl.slice(hashIdx);
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}preview=${encodeURIComponent(token)}${hash}`;
+}
+// RETRY (G-P2-1): a cold Render start takes ~25s, so the first 2.5s
+// attempt usually aborts while Render is still waking. The hook below
+// tries once more ~6s in (2.5s attempt + 3.5s pause) with a longer
+// 8s timeout, so admin changes (demo off, new hero, new phone) still
+// land on this visit instead of waiting for a later warm visit. The
+// page never waits: cached values stay on screen meanwhile.
+const FETCH_RETRY_DELAY_MS = 3500;
+const FETCH_RETRY_TIMEOUT_MS = 8000;
 
 // WAKE-UP — feather-light, nothing heavy added to the page: on every visit
 // this quietly taps the backends awake in the background (fire-and-forget,
@@ -102,7 +206,7 @@ const FETCH_TIMEOUT_MS = 2500;
 // - Vercel (static page, served from a CDN — it does not really sleep, but
 //   the tap costs nothing and warms its edge cache).
 // - Render admin (the one that REALLY sleeps on the free plan): the tap has
-//   NO timeout on purpose — the settings fetch above gives up after 2.5s,
+//   NO timeout on purpose — the first settings attempt gives up after 2.5s,
 //   which can kill the wake request before Render finishes starting. This
 //   tap stays alive in the background until Render answers, so Render is
 //   genuinely awake by the time anyone needs it. Customer links never depend
@@ -141,14 +245,21 @@ function isRealMoney(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0;
 }
 
-/** Merge a fetched settings object over the defaults, keeping only real values. */
-export function sanitizeSettings(raw: unknown): SiteSettings {
+/** Merge a fetched settings object over the defaults, keeping only real values.
+    `opts.fromCache` marks a value read from the localStorage cache: the
+    CACHE RULE (Rule 10) forces developerMode:false for any cached value
+    — the cache holds the real-mode baseline only, and only a FRESH
+    token-validated fetch may yield true. Developer Mode is true ONLY
+    when the payload explicitly carries developerMode true/1; a missing
+    flag, or the old showDemo:true on its own, never turns it on (fail
+    closed — the live server still returns showDemo:true globally). */
+export function sanitizeSettings(raw: unknown, opts?: { fromCache?: boolean }): SiteSettings {
   const d = DEFAULT_SITE_SETTINGS;
   if (!raw || typeof raw !== 'object') return d;
   const r = raw as Record<string, unknown>;
   const text = (key: keyof SiteSettings, fallback: string) =>
     isRealText(r[key]) ? (r[key] as string).trim() : fallback;
-  const money = (key: 'deliveryChargeInside' | 'deliveryChargeOutside') =>
+  const money = (key: 'deliveryChargeInside' | 'deliveryChargeOutside' | 'freeDeliveryMin') =>
     isRealMoney(r[key]) ? (r[key] as number) : d[key];
   return {
     storeName: text('storeName', d.storeName),
@@ -174,6 +285,7 @@ export function sanitizeSettings(raw: unknown): SiteSettings {
     shopAddress: text('shopAddress', d.shopAddress),
     deliveryChargeInside: money('deliveryChargeInside'),
     deliveryChargeOutside: money('deliveryChargeOutside'),
+    freeDeliveryMin: money('freeDeliveryMin'),
     // Social links come from the admin Settings; a bad/placeholder value
     // leaves the URL empty, so the icon stays hidden — there is no
     // hardcoded fallback profile for any network.
@@ -183,45 +295,60 @@ export function sanitizeSettings(raw: unknown): SiteSettings {
     youtubeUrl: isRealUrl(r.youtubeUrl) ? (r.youtubeUrl as string).trim() : '',
     twitterUrl: isRealUrl(r.twitterUrl) ? (r.twitterUrl as string).trim() : '',
     threadsUrl: isRealUrl(r.threadsUrl) ? (r.threadsUrl as string).trim() : '',
-    // showDemo defaults to true: it is false ONLY when the fetched value
-    // is explicitly false or 0 — a missing value, null, or anything else
-    // keeps the demo catalogue visible.
-    showDemo: r.showDemo === false || r.showDemo === 0 ? false : true,
-    // hiddenDemoIds accepts only a real array of strings; anything else
-    // (missing, a single string, an object, mixed types) becomes [].
-    // Non-string entries inside an array are dropped, not kept.
-    hiddenDemoIds: Array.isArray(r.hiddenDemoIds)
-      ? (r.hiddenDemoIds as unknown[]).filter((x): x is string => typeof x === 'string')
-      : [],
+    // Developer Mode: true ONLY from an explicit developerMode true/1
+    // in a FRESH fetch — never from the cache, never from a missing
+    // flag, never from the old showDemo value. showDemo is the alias
+    // out — always the same value as developerMode.
+    ...(() => {
+      if (opts?.fromCache) return { developerMode: false, showDemo: false };
+      const developerMode = r.developerMode === true || r.developerMode === 1;
+      return { developerMode, showDemo: developerMode };
+    })(),
   };
 }
 
-function readCache(): SiteSettings {
+export function readCache(): SiteSettings {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return DEFAULT_SITE_SETTINGS;
-    return sanitizeSettings(JSON.parse(raw));
+    // A cached value can NEVER turn Developer Mode on (Rule 10) —
+    // even a stale cache written before this rule, or hand-edited to
+    // developerMode:true, resolves to the real-mode baseline here.
+    return sanitizeSettings(JSON.parse(raw), { fromCache: true });
   } catch {
     return DEFAULT_SITE_SETTINGS;
   }
 }
 
-async function fetchSettings(): Promise<SiteSettings | null> {
+export async function fetchSettings(timeoutMs: number = FETCH_TIMEOUT_MS): Promise<SiteSettings | null> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(SETTINGS_URL, { signal: ctrl.signal });
+    // The stored preview token rides on the settings fetch; without
+    // it the server always answers developerMode:false.
+    const token = getPreviewToken();
+    const url = token ? `${SETTINGS_URL}?preview=${encodeURIComponent(token)}` : SETTINGS_URL;
+    const res = await fetch(url, { signal: ctrl.signal });
     if (!res.ok) return null;
     const data = await res.json();
     const clean = sanitizeSettings(data);
+    // Self-healing: a token was sent but the server says live mode —
+    // the token is revoked/expired: drop it so later fetches stop
+    // sending a dead token and the demos vanish.
+    if (token && !clean.developerMode) clearPreviewToken();
     try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(clean));
+      // CACHE RULE: the cache NEVER holds developerMode:true — store
+      // the real-mode baseline only.
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({ ...clean, developerMode: false, showDemo: false }),
+      );
     } catch {
       // cache is best-effort only
     }
     return clean;
   } catch {
-    return null; // sleeping server / offline — keep the built-in defaults
+    return null; // sleeping server / offline — keep the real-mode baseline; never show demos from a failed fetch
   } finally {
     clearTimeout(timer);
   }
@@ -231,17 +358,35 @@ async function fetchSettings(): Promise<SiteSettings | null> {
  * Returns the site settings: cached values (or built-in defaults) instantly,
  * then the live admin values once the background fetch finishes.
  * The page never waits on the network and never shows a broken layout.
+ * Developer Mode starts OFF (fail closed) and turns on ONLY when a fresh
+ * token-validated fetch says so — see fetchSettings / Rule 10.
  */
 export function useSiteSettings(): SiteSettings {
   const [settings, setSettings] = useState<SiteSettings>(() => readCache());
   useEffect(() => {
     let live = true;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    // Prime the preview token from the URL BEFORE the settings fetch,
+    // so the token rides on the very first fetch of this visit.
+    primePreviewTokenFromUrl();
     wakeBackends();
     fetchSettings().then((fresh) => {
-      if (live && fresh) setSettings(fresh);
+      if (fresh) {
+        if (live) setSettings(fresh);
+        return;
+      }
+      // First attempt hit the cold-start wall — try once more a few
+      // seconds later, with a longer timeout (G-P2-1). Still
+      // fire-and-forget: the page keeps showing cached values meanwhile.
+      retryTimer = setTimeout(() => {
+        fetchSettings(FETCH_RETRY_TIMEOUT_MS).then((retryFresh) => {
+          if (live && retryFresh) setSettings(retryFresh);
+        });
+      }, FETCH_RETRY_DELAY_MS);
     });
     return () => {
       live = false;
+      if (retryTimer !== undefined) clearTimeout(retryTimer);
     };
   }, []);
   return settings;
