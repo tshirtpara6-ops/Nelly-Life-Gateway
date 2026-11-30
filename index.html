@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./assets/aistudio/nylilifeicon_for_light_b_6da83587.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>Neyli Life — Refined Everyday Wardrobe | ঢাকা</title>
     <meta
       name="description"
@@ -16,10 +18,42 @@
       property="og:description"
       content="Where luxury meets everyday style, and pure comfort is always in fashion. Cash on Delivery — shop on the main site."
     />
+    <!-- P3-2 safety net: postbuild inject-seo.mjs adds the full meta set
+         (canonical, og:image, JSON-LD) from live data, but a skipped or
+         failed postbuild used to ship meta-less HTML. These static tags
+         survive on their own; og:image is intentionally NOT hardcoded here
+         — the hero comes from Cloudinary via Settings and the injector
+         supplies the real URL. -->
+    <link rel="canonical" href="https://nelly-life-gateway.pages.dev/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Neyli Life — Refined Everyday Wardrobe"
+    />
+    <meta
+      name="twitter:description"
+      content="Where luxury meets everyday style, and pure comfort is always in fashion. Cash on Delivery — shop on the main site."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Neyli Life",
+        "url": "https://nelly-life-gateway.pages.dev/"
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://nelly-life-six.vercel.app" />
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+    <!-- Fonts trimmed 2026-11-30 (lightness fix): Cormorant Garamond
+         dropped — .font-display is defined in index.css but never applied
+         to any element, and no italic is used anywhere; Manrope 800
+         dropped — no font-extrabold/black anywhere (max used weight 700).
+         Kept: JetBrains Mono 400;500 (500 is the effective weight of the
+         font-bold price pill), Manrope 400–700, Noto Serif Bengali 400–700. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <!-- Theme before first paint: light is the default face; switch to
