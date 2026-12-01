@@ -58,6 +58,10 @@ const vercelProduct = (slug: string) => withPreviewUrl(`${VERCEL_URL}#/product/$
 const vercelShopCategory = (category: string) =>
   withPreviewUrl(`${VERCEL_URL}#/shop/category/${encodeURIComponent(category)}`);
 const vercelShopAudience = (aud: string) => withPreviewUrl(`${VERCEL_URL}#/shop/audience/${aud}`);
+// Group page (P1-3): #/shop/group/<groupKey> shows a whole home section
+// (new / featured / topwear / bottomwear / traditional) on the shop.
+const vercelShopGroup = (group: string) =>
+  withPreviewUrl(`${VERCEL_URL}#/shop/group/${encodeURIComponent(group)}`);
 const vercelPage = (route: string) => withPreviewUrl(`${VERCEL_URL}#/${route}`);
 // Cross-origin links (above) are functions, not constants, because the
 // preview token can be primed AFTER module load — a module-level
@@ -83,14 +87,17 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const t = STRINGS[lang];
 
-  // Dark / light theme — light is the default face; the choice persists
-  // in localStorage and is applied before first paint (index.html).
-  const { dark, toggleTheme } = useTheme();
-
   // Live site settings from the admin (Render) — renders instantly from
   // built-in defaults, then upgrades in the background when the fetch lands.
   // This hook also fires the wake-up taps (Vercel + Render) on page load.
+  // Declared before useTheme: the admin Default Theme setting feeds it.
   const site = useSiteSettings();
+
+  // Dark / light theme — the admin Default Theme setting decides the
+  // first-visit look; the visitor's own stored choice overrides it, and
+  // the choice persists in localStorage, applied before first paint
+  // (index.html).
+  const { dark, toggleTheme } = useTheme(site.defaultTheme);
 
   const announcement =
     site.announcementEnabled && (lang === 'bn' ? site.announcementTextBn : site.announcementTextEn);
@@ -683,12 +690,15 @@ function Hero({ t, lang, site }: { t: Record<string, string>; lang: Lang; site: 
             fetchPriority="high"
             loading="eager"
             decoding="async"
-            className="h-[60vh] min-h-[380px] w-full object-cover sm:h-[66vh]"
+            // Mobile hero is shorter (P2-9): ~38vh / 240px min under
+            // 640px, so the image is far less cropped on phones.
+            // Desktop hero unchanged.
+            className="h-[38vh] min-h-[240px] w-full object-cover sm:h-[66vh] sm:min-h-[380px]"
           />
         ) : (
           <div
             aria-hidden="true"
-            className="h-[60vh] min-h-[380px] w-full bg-[#0b2a4a] sm:h-[66vh]"
+            className="h-[38vh] min-h-[240px] w-full bg-[#0b2a4a] sm:h-[66vh] sm:min-h-[380px]"
           />
         )}
       </a>
@@ -922,16 +932,20 @@ function HomeSectionBlock({
   const thumbs = (
     section.hero ? section.products.filter((p) => p.slug !== hero.slug) : section.products
   ).slice(0, section.hero ? 6 : 10);
-  // View More / section-name link (P2-24): a group section opens its own
-  // first category on the shop, an audience section its audience page;
-  // New Arrivals / Featured keep the generic shop link.
-  const firstCategory = section.products[0]?.category;
+  // View More / section-name link (P1-3): a group section opens its whole
+  // group page on the shop, an audience section its audience page;
+  // New Arrivals / Featured open their own group pages too, so every
+  // section product is reachable — not just the first category (P2-10).
   const sectionShopLink =
-    section.key.startsWith('group-') && firstCategory
-      ? vercelShopCategory(firstCategory)
-      : section.key.startsWith('audience-')
-        ? vercelShopAudience(section.key.slice('audience-'.length))
-        : vercelShop();
+    section.key === 'new'
+      ? vercelShopGroup('new')
+      : section.key === 'featured'
+        ? vercelShopGroup('featured')
+        : section.key.startsWith('group-')
+          ? vercelShopGroup(section.key.slice('group-'.length))
+          : section.key.startsWith('audience-')
+            ? vercelShopAudience(section.key.slice('audience-'.length))
+            : vercelShop();
   return (
     <section className="mx-auto max-w-[1060px] px-4 py-3 sm:px-6 md:py-4">
       {/* Thin eyebrow label only (Jaber, 2026-11-29: the thin TOPWEAR /
@@ -960,9 +974,8 @@ function HomeSectionBlock({
           the hero is square at 2 cols + 1 gap wide, so two thumb rows
           equal it EXACTLY only when the thumbs carry no bottom padding
           and the row gap equals the column gap: gap-y-4 (16px) + pb-0.
-          The price pill hangs 12px below each thumb into that 16px gap,
-          so nothing overlaps. View More sits in the flow under the grid
-          (mt-4 clears the pills, which hang 12px below the last row). */}
+          The price pill sits inside the photo now (P3-33), so it hangs
+          below nothing. View More sits in the flow under the grid. */}
       <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         {/* Big hero card: the section's featured product's photo, shown
             big and SQUARE. No product name and no price on it — only the
@@ -1012,8 +1025,7 @@ function HomeSectionBlock({
       </div>
       {/* View More — in the normal flow under the grid, right-aligned
           (P3-4): the old -bottom-12 absolute button hung 48px below the
-          last card and protruded into the next section. mt-4 clears the
-          price pills, which hang 12px below the last row. */}
+          last card and protruded into the next section. */}
       <div className="mt-4 flex justify-end">
         <a
           href={sectionShopLink}
@@ -1028,10 +1040,12 @@ function HomeSectionBlock({
 
 /* Small square thumb (Jaber, from her screenshots): a clean square photo,
    whole card is a link, NO name and NO badges on the card — only the price
-   pill, half on the photo and half just below its bottom edge (FabriLife
-   style). The photo is never cropped (object-contain); the name lives on
-   the product page. When a product really has a discountPrice, the pill
-   shows the sale price + strikethrough old price — no discount invented. */
+   pill, sitting INSIDE the photo at the bottom (P3-33: the same placement
+   as the shop — the old pill straddled the bottom edge and hung 12px
+   below the photo, overlapping the next row). The photo is never cropped
+   (object-contain); the name lives on the product page. When a product
+   really has a discountPrice, the pill shows the sale price +
+   strikethrough old price — no discount invented. */
 function ProductCard({ lang, product }: { lang: Lang; product: Product }) {
   const onSale = product.discountPrice != null && product.discountPrice < product.price;
   return (
@@ -1050,9 +1064,9 @@ function ProductCard({ lang, product }: { lang: Lang; product: Product }) {
           />
         </div>
         {/* Price pill — small and compact (Jaber, 2026-11-29: the old pill
-            was too big): centred, straddling the photo's bottom edge,
-            hugging the price text. */}
-        <span className="absolute bottom-0 left-1/2 flex translate-y-1/2 -translate-x-1/2 items-baseline gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold tabular-nums text-[#161a1d] shadow-[0_1px_6px_rgba(0,0,0,0.15)] dark:bg-[#26292e] dark:text-[#f0f2ed]">
+            was too big): centred, INSIDE the photo at the bottom (P3-33,
+            shop placement) — no longer straddling the edge. */}
+        <span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-baseline gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold tabular-nums text-[#161a1d] shadow-[0_1px_6px_rgba(0,0,0,0.15)] dark:bg-[#26292e] dark:text-[#f0f2ed]">
           {onSale ? (
             <>
               <span className="font-mono">{formatTaka(product.discountPrice!)}</span>
