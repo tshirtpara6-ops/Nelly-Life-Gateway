@@ -1,4 +1,19 @@
 # Cloudflare Pages rewrites (not redirects): /links is served by the
 # single-page app (index.html), which renders the QR links page.
 # The links page is QR-only — no link on the site points to it.
-/links /index.html 200
+#
+# LESSON (2026-12-01): do NOT rewrite to /index.html — Pages
+# canonicalises /index.html to / with a 308, and that normalisation
+# applies to rewrite targets too, so "/links /index.html 200" 308s
+# the visitor to the homepage. Rewrite to / instead: it serves the
+# same file and the browser URL stays /links, so the app's route
+# check (pathname === '/links') still sees the links page.
+# /links/ needs its own rule (exact-path match only).
+/links / 200
+/links/ / 200
+# Diagnostic (temporary): proves _redirects rewrites actually run.
+# If they do, /test-links answers with the favicon SVG
+# (Content-Type: image/svg+xml). If it answers with the homepage
+# HTML instead, the file is not being applied. Safe to delete
+# after the /links check passes.
+/test-links /favicon.svg 200
