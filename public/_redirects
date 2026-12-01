@@ -1,0 +1,4 @@
+# Cloudflare Pages rewrites (not redirects): /links is served by the
+# single-page app (index.html), which renders the QR links page.
+# The links page is QR-only — no link on the site points to it.
+/links /index.html 200
