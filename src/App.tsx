@@ -30,6 +30,7 @@ import {
   type TopAudience,
 } from './data/products';
 import { DEMO_PRODUCTS, DEMO_HERO_BANNER } from './data/demoProducts';
+import LinksPage from './pages/LinksPage';
 
 /* ---------------------------------------------------------------------------
    Neyli Life — LIGHT GATEWAY (Cloudflare)
@@ -101,6 +102,26 @@ export default function App() {
 
   const announcement =
     site.announcementEnabled && (lang === 'bn' ? site.announcementTextBn : site.announcementTextEn);
+
+  // QR links page (2026-12-01): /links renders the standalone links
+  // page instead of the homepage. QR-ONLY ENTRY — no link anywhere on
+  // this site points to /links; it opens only by scanning the sticker
+  // QR. Branch AFTER every hook above so hook order never changes.
+  // Cloudflare Pages serves /links from index.html via public/_redirects.
+  if (typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/links') {
+    return (
+      <LinksPage
+        lang={lang}
+        setLang={setLang}
+        dark={dark}
+        toggleTheme={toggleTheme}
+        site={site}
+        wordmark={WORDMARK}
+        wordmarkDark={WORDMARK_DARK}
+        freeMin={effectiveFreeMin(site)}
+      />
+    );
+  }
 
   return (
     <div
