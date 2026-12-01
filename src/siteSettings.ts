@@ -69,6 +69,11 @@ export interface SiteSettings {
   // developerMode flag counts.
   developerMode: boolean;
   showDemo: boolean; // alias of developerMode — always the same value
+  // Default theme from admin Settings → সাইট ডিজাইন (P2-21): 'light'
+  // unless Jaber picks 'dark'. Only decides the FIRST-visit look — a
+  // visitor's stored 'neyli-theme' choice always overrides it, and an
+  // absent value (old API) means light, exactly as today.
+  defaultTheme: 'light' | 'dark';
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -102,6 +107,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   threadsUrl: '',
   developerMode: false,
   showDemo: false,
+  defaultTheme: 'light',
 };
 
 export const RENDER_ORIGIN = 'https://nelly-life.onrender.com';
@@ -198,6 +204,10 @@ export function withPreviewUrl(rawUrl: string): string {
 // page never waits: cached values stay on screen meanwhile.
 const FETCH_RETRY_DELAY_MS = 3500;
 const FETCH_RETRY_TIMEOUT_MS = 8000;
+// Re-validation (P2-4): while a preview token is stored, re-check every
+// few minutes — if Developer Mode was toggled OFF (token revoked), an
+// open tab drops the demos promptly instead of only on reload.
+const REVALIDATE_INTERVAL_MS = 180000;
 
 // WAKE-UP — feather-light, nothing heavy added to the page: on every visit
 // this quietly taps the backends awake in the background (fire-and-forget,
@@ -295,6 +305,9 @@ export function sanitizeSettings(raw: unknown, opts?: { fromCache?: boolean }): 
     youtubeUrl: isRealUrl(r.youtubeUrl) ? (r.youtubeUrl as string).trim() : '',
     twitterUrl: isRealUrl(r.twitterUrl) ? (r.twitterUrl as string).trim() : '',
     threadsUrl: isRealUrl(r.threadsUrl) ? (r.threadsUrl as string).trim() : '',
+    // Default theme: only an explicit 'dark' from the server turns it
+    // dark — anything else (missing, old API, bad value) stays light.
+    defaultTheme: r.defaultTheme === 'dark' ? 'dark' : 'light',
     // Developer Mode: true ONLY from an explicit developerMode true/1
     // in a FRESH fetch — never from the cache, never from a missing
     // flag, never from the old showDemo value. showDemo is the alias
@@ -366,27 +379,53 @@ export function useSiteSettings(): SiteSettings {
   useEffect(() => {
     let live = true;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
     // Prime the preview token from the URL BEFORE the settings fetch,
     // so the token rides on the very first fetch of this visit.
     primePreviewTokenFromUrl();
     wakeBackends();
-    fetchSettings().then((fresh) => {
-      if (fresh) {
-        if (live) setSettings(fresh);
-        return;
-      }
-      // First attempt hit the cold-start wall — try once more a few
-      // seconds later, with a longer timeout (G-P2-1). Still
-      // fire-and-forget: the page keeps showing cached values meanwhile.
-      retryTimer = setTimeout(() => {
-        fetchSettings(FETCH_RETRY_TIMEOUT_MS).then((retryFresh) => {
-          if (live && retryFresh) setSettings(retryFresh);
-        });
-      }, FETCH_RETRY_DELAY_MS);
-    });
+    const runWithRetry = () => {
+      fetchSettings().then((fresh) => {
+        if (fresh) {
+          if (live) setSettings(fresh);
+          return;
+        }
+        // First attempt hit the cold-start wall — try once more a few
+        // seconds later, with a longer timeout (G-P2-1). Still
+        // fire-and-forget: the page keeps showing cached values meanwhile.
+        retryTimer = setTimeout(() => {
+          fetchSettings(FETCH_RETRY_TIMEOUT_MS).then((retryFresh) => {
+            if (live && retryFresh) setSettings(retryFresh);
+          });
+        }, FETCH_RETRY_DELAY_MS);
+      });
+    };
+    runWithRetry();
+    // Re-validate when the tab becomes visible / focused, and every few
+    // minutes while a preview token is stored (P2-4): toggling Developer
+    // Mode OFF drops the demos in an already-open tab. A failed
+    // re-validation keeps the last good values and never turns the mode
+    // on (fail closed — fetchSettings only returns a fresh value).
+    const revalidate = () => {
+      if (!live) return;
+      fetchSettings().then((fresh) => {
+        if (live && fresh) setSettings(fresh);
+      });
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') revalidate();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', revalidate);
+    pollTimer = setInterval(() => {
+      if (getPreviewToken()) revalidate();
+    }, REVALIDATE_INTERVAL_MS);
     return () => {
       live = false;
       if (retryTimer !== undefined) clearTimeout(retryTimer);
+      if (pollTimer !== undefined) clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', revalidate);
     };
   }, []);
   return settings;
