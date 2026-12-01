@@ -1,4 +1,4 @@
-// Site Settings — live values from the Nelly Life admin (Render).
+// Site Settings — live values from the Neyli Life admin (Render).
 // The admin panel (/secure-admin > Settings > সাইট ডিজাইন) stores these in
 // its database; the public site fetches them from /api/settings.
 //
@@ -11,6 +11,18 @@
 // The last good fetch is cached in localStorage for the next visit.
 
 import { useEffect, useState } from 'react';
+import { STRINGS, type Lang } from './i18n';
+
+/** One extra link on the QR links page, managed from admin Settings →
+ * QR লিঙ্ক. Mirrors the admin's CustomLink (src/types/ecommerce.ts);
+ * `enabled` false hides it; an empty `url` shows "শীঘ্রই আসছে". */
+export interface CustomLink {
+  id: string;
+  name: string;
+  url: string;
+  description: string;
+  enabled: boolean;
+}
 
 export interface SiteSettings {
   storeName: string;
@@ -29,6 +41,7 @@ export interface SiteSettings {
   announcementTextBn: string;
   announcementTextEn: string;
   whatsappNumber: string; // digits only, e.g. 8801840385567
+  whatsappUrl: string; // '' = built from whatsappNumber (wa.me/<digits>)
   contactPhone: string; // display form, e.g. 01840-385567
   contactEmail: string;
   shopAddress: string;
@@ -69,6 +82,18 @@ export interface SiteSettings {
   // developerMode flag counts.
   developerMode: boolean;
   showDemo: boolean; // alias of developerMode — always the same value
+  // QR links page (2026-12-01) — the public website URL the sticker QR
+  // encodes (website URL + /links) and the extra links managed from
+  // admin Settings → QR লিঙ্ক. '' websiteUrl = this gateway's own
+  // address; when Jaber buys a domain and sets it in Settings, the QR
+  // follows it with no code change. customLinks are never hardcoded.
+  websiteUrl: string;
+  customLinks: CustomLink[];
+  /** Display order of the QR result-page links (core ids 'whatsapp' |
+   * 'facebook' | 'instagram' | 'youtube' + custom link ids), as
+   * arranged in admin Settings → QR লিঙ্ক. [] = default order. The
+   * website link always stays first. */
+  linksOrder: string[];
   // Default theme from admin Settings → সাইট ডিজাইন (P2-21): 'light'
   // unless Jaber picks 'dark'. Only decides the FIRST-visit look — a
   // visitor's stored 'neyli-theme' choice always overrides it, and an
@@ -93,6 +118,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcementTextBn: '',
   announcementTextEn: '',
   whatsappNumber: '8801840385567',
+  whatsappUrl: '',
   contactPhone: '01840-385567',
   contactEmail: 'neylilife@gmail.com',
   shopAddress: 'Mohammadpur, Dhaka 1207',
@@ -108,6 +134,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   developerMode: false,
   showDemo: false,
   defaultTheme: 'light',
+  websiteUrl: '',
+  customLinks: [],
+  linksOrder: [],
 };
 
 export const RENDER_ORIGIN = 'https://nelly-life.onrender.com';
@@ -255,6 +284,166 @@ function isRealMoney(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0;
 }
 
+/** Website URL for the QR code: trims, drops a trailing slash, and adds
+ * https:// when Jaber types a bare domain (neylilife.com). Anything that
+ * is not a URL or a domain falls back to '' — the gateway's own address
+ * is used instead (see websiteHomeUrl). */
+function normalizeWebsiteUrl(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  const s = v.trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(s)) return `https://${s}`;
+  return '';
+}
+
+/** Extra QR links-page links (admin Settings → QR লিঙ্ক). Defensive:
+ * only a JSON array of objects survives, each trimmed and capped, at
+ * most 30 links; anything else falls back to []. Mirrors the admin's
+ * parseCustomLinks (server/db.ts) — the two must stay in step. */
+export function parseCustomLinks(raw: unknown): CustomLink[] {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    // The admin API may already send a parsed array (older clients send
+    // the raw value through); accept that too.
+    if (!Array.isArray(raw)) return [];
+    return sanitizeCustomLinkArray(raw);
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return sanitizeCustomLinkArray(parsed);
+  } catch {
+    return [];
+  }
+}
+
+function sanitizeCustomLinkArray(parsed: unknown[]): CustomLink[] {
+  const links: CustomLink[] = [];
+  for (const [i, item] of parsed.slice(0, 30).entries()) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const name = typeof r.name === 'string' ? r.name.trim().slice(0, 60) : '';
+    const url = typeof r.url === 'string' ? r.url.trim().slice(0, 500) : '';
+    const description = typeof r.description === 'string' ? r.description.trim().slice(0, 160) : '';
+    const id = typeof r.id === 'string' && r.id.trim() ? r.id.trim().slice(0, 80) : `link-${i + 1}`;
+    links.push({ id, name, url, description, enabled: r.enabled !== false });
+  }
+  return links;
+}
+
+/** Display order of the QR result-page links, as arranged in admin
+ * Settings → QR লিঙ্ক. Defensive: only a JSON array (or a real array)
+ * of non-empty strings survives, trimmed, deduped, at most 40 ids;
+ * anything else falls back to [] (default order). Mirrors the admin's
+ * parseLinksOrder (server/db.ts). */
+export function parseLinksOrder(raw: unknown): string[] {
+  const arr: unknown[] = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string' && raw.trim()
+      ? (() => {
+          try {
+            const parsed: unknown = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })()
+      : [];
+  const seen = new Set<string>();
+  const order: string[] = [];
+  for (const v of arr.slice(0, 40)) {
+    if (typeof v !== 'string') continue;
+    const id = v.trim().slice(0, 80);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    order.push(id);
+  }
+  return order;
+}
+
+/** The website's home address: the Settings website URL, or this
+ * gateway's own address when none is set. Never ends with a slash. */
+export function websiteHomeUrl(site: SiteSettings): string {
+  const fromSettings = normalizeWebsiteUrl(site.websiteUrl);
+  if (fromSettings) return fromSettings;
+  if (typeof window !== 'undefined' && window.location.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return '';
+}
+
+/** The QR target — the links page's OWN URL (website URL + /links),
+ * never the homepage. Follows the Settings website URL automatically:
+ * when Jaber sets her bought domain in Settings, the QR points there
+ * with no code change. */
+export function linksPageUrl(site: SiteSettings): string {
+  return `${websiteHomeUrl(site)}/links`;
+}
+
+/** WhatsApp contact link: the Settings WhatsApp URL when set, else
+ * wa.me/<digits> from the WhatsApp number, else '' (shows
+ * "শীঘ্রই আসছে"). */
+export function whatsappLinkUrl(site: SiteSettings): string {
+  if (site.whatsappUrl) return site.whatsappUrl;
+  const digits = site.whatsappNumber.replace(/\D/g, '');
+  return digits.length >= 10 && digits.length <= 15 ? `https://wa.me/${digits}` : '';
+}
+
+export type LinksPageLinkKind = 'website' | 'whatsapp' | 'facebook' | 'instagram' | 'youtube' | 'custom';
+
+export interface LinksPageLink {
+  id: string;
+  kind: LinksPageLinkKind;
+  name: string;
+  description: string;
+  /** '' = the link is not set yet — the page shows "শীঘ্রই আসছে". */
+  url: string;
+}
+
+/** The links page's rows, in display order. The website link always
+ * stays first; the rest follow `linksOrder` from admin Settings → QR
+ * লিঙ্ক (WhatsApp / Facebook / Instagram / YouTube + the extra links,
+ * in the order Jaber arranged them there). Any link missing from the
+ * order falls back to its default place after the ordered ones, and
+ * unknown ids in the order are ignored. A link with an empty URL stays
+ * in the list and shows "শীঘ্রই আসছে"; a custom link switched OFF in
+ * Settings is hidden entirely. Nothing here is hardcoded — every URL
+ * comes from Settings. */
+export function buildLinksList(site: SiteSettings, lang: Lang): LinksPageLink[] {
+  const t = STRINGS[lang];
+  const website: LinksPageLink = { id: 'website', kind: 'website', name: t.linksWebsite, description: t.linksWebsiteDesc, url: websiteHomeUrl(site) };
+  const rest: LinksPageLink[] = [
+    { id: 'whatsapp', kind: 'whatsapp', name: t.linksWhatsapp, description: t.linksWhatsappDesc, url: whatsappLinkUrl(site) },
+    { id: 'facebook', kind: 'facebook', name: t.linksFacebook, description: '', url: site.facebookUrl },
+    { id: 'instagram', kind: 'instagram', name: t.linksInstagram, description: '', url: site.instagramUrl },
+    { id: 'youtube', kind: 'youtube', name: t.linksYoutube, description: '', url: site.youtubeUrl },
+  ];
+  for (const c of site.customLinks) {
+    if (!c.enabled) continue;
+    rest.push({
+      id: c.id,
+      kind: 'custom',
+      name: c.name || c.url,
+      description: c.description,
+      url: c.url,
+    });
+  }
+  const byId = new Map(rest.map((l) => [l.id, l]));
+  const ordered: LinksPageLink[] = [];
+  for (const id of site.linksOrder) {
+    const link = byId.get(id);
+    if (link) {
+      ordered.push(link);
+      byId.delete(id);
+    }
+  }
+  // Anything not in the stored order keeps its default place, after.
+  for (const link of rest) {
+    if (byId.has(link.id)) ordered.push(link);
+  }
+  return [website, ...ordered];
+}
+
 /** Merge a fetched settings object over the defaults, keeping only real values.
     `opts.fromCache` marks a value read from the localStorage cache: the
     CACHE RULE (Rule 10) forces developerMode:false for any cached value
@@ -290,6 +479,7 @@ export function sanitizeSettings(raw: unknown, opts?: { fromCache?: boolean }): 
     whatsappNumber: isRealWhatsapp(r.whatsappNumber)
       ? (r.whatsappNumber as string).replace(/\D/g, '')
       : d.whatsappNumber,
+    whatsappUrl: isRealUrl(r.whatsappUrl) ? (r.whatsappUrl as string).trim() : '',
     contactPhone: text('contactPhone', d.contactPhone),
     contactEmail: text('contactEmail', d.contactEmail),
     shopAddress: text('shopAddress', d.shopAddress),
@@ -308,6 +498,12 @@ export function sanitizeSettings(raw: unknown, opts?: { fromCache?: boolean }): 
     // Default theme: only an explicit 'dark' from the server turns it
     // dark — anything else (missing, old API, bad value) stays light.
     defaultTheme: r.defaultTheme === 'dark' ? 'dark' : 'light',
+    // QR links page: the website URL drives the QR target (website URL
+    // + /links); the extra links come from admin Settings, never
+    // hardcoded. A bare domain gets https:// (see normalizeWebsiteUrl).
+    websiteUrl: normalizeWebsiteUrl(r.websiteUrl),
+    customLinks: parseCustomLinks(r.customLinks),
+    linksOrder: parseLinksOrder(r.linksOrder),
     // Developer Mode: true ONLY from an explicit developerMode true/1
     // in a FRESH fetch — never from the cache, never from a missing
     // flag, never from the old showDemo value. showDemo is the alias
